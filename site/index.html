@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PXE Boot Server · Documentation</title>
+<meta name="description" content="Network boot server for Debian 13 that works like Ventoy over the network. Upload ISOs, boot them with UEFI and Legacy BIOS. Complete guide with screenshots.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="nl" href="nl/">
+<link rel="preload" href="assets/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-disc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 19h16"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h13"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16M8 15l4-5 3 3 5-6"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l5 5L9 20H4v-5zM13 6l5 5"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></symbol>
+  <symbol id="i-vm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
+  <symbol id="i-net" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></symbol>
+  <symbol id="i-update" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-gh" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.7.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></symbol>
+</svg>
+
+<header class="top">
+  <a class="logo" href="#top" aria-label="PXE Boot Server">
+    <img class="logo-dark" src="assets/rhis-logo-wit.svg" alt="RHIS"><img class="logo-light" src="assets/rhis-logo.svg" alt="RHIS">
+    <span>PXE Boot Server</span>
+  </a>
+  <nav aria-label="Main">
+    <a href="#features">Features</a><a href="#install">Install</a><a href="#tour">Tour</a><a href="#how">How it works</a><a href="#vlans">VLANs</a><a href="#troubleshooting">Troubleshooting</a>
+  </nav>
+  <div class="pill" role="group" aria-label="Language"><a class="on" href="./" hreflang="en" aria-current="true">EN</a><a href="nl/" hreflang="nl">NL</a></div>
+  <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle light or dark theme"><svg><use href="#i-moon"/></svg></button>
+  <a class="icon-btn" href="https://github.com/rhisijmuiden/pxe-boot-server" aria-label="GitHub repository"><svg><use href="#i-gh"/></svg></a>
+</header>
+
+<div class="hero" id="top">
+  <span class="eyebrow"><span class="dot"></span><b>v1.7.0</b> · Debian 13 · UEFI + Legacy BIOS</span>
+  <h1>Boot any ISO <em>over the network</em></h1>
+  <p class="lead">Like Ventoy, but for your whole network. Drop ISOs into a web interface, sort them into folders and boot them on any machine: Windows, Linux, Proxmox and every rescue tool you own. Unattended installs included.</p>
+  <div class="cta">
+    <a class="btn primary" href="#install"><svg><use href="#i-dl"/></svg>Install in one command</a>
+    <a class="btn" href="#tour">Take the tour</a>
+    <a class="btn" href="https://github.com/rhisijmuiden/pxe-boot-server"><svg><use href="#i-gh"/></svg>GitHub</a>
+  </div>
+  <div class="install"><code>curl -fsSL https://raw.githubusercontent.com/rhisijmuiden/pxe-boot-server/main/install.sh | bash</code><button class="copy" type="button">Copy</button></div>
+  <div class="hero-shot shot"><img src="img/en/dashboard.webp" alt="Dashboard of the PXE Boot Server" width="1920" height="1200"></div>
+</div>
+<div class="strip">
+  <div><b>UEFI + BIOS</b><span>one ISO, both firmware types</span></div>
+  <div><b>5 formats</b><span>of unattended answer files</span></div>
+  <div><b>10 ISOs</b><span>in the one-click catalog</span></div>
+  <div><b>EN / NL</b><span>light and dark theme</span></div>
+</div>
+
+<div class="layout">
+<aside class="toc" aria-label="On this page">
+  <p>Start</p>
+  <a href="#features">Features</a>
+  <a href="#requirements">Requirements</a>
+  <a href="#install">Install</a>
+  <a href="#first-run">First sign-in</a>
+  <a href="#first-boot">Your first network boot</a>
+  <p>Tour</p>
+  <a href="#t-dashboard">Dashboard</a>
+  <a href="#t-live">Live clients</a>
+  <a href="#t-stats">Statistics</a>
+  <a href="#t-library">ISO library</a>
+  <a href="#t-catalog">ISO catalog</a>
+  <a href="#t-menu">Boot menu</a>
+  <a href="#t-answers">Answer files</a>
+  <a href="#t-machines">Machines &amp; groups</a>
+  <a href="#t-proxmox">Proxmox VMs</a>
+  <a href="#t-logs">Boot log &amp; server logs</a>
+  <a href="#t-network">Network &amp; PXE</a>
+  <a href="#t-users">Users</a>
+  <a href="#t-mail">Mail server</a>
+  <a href="#t-settings">Settings</a>
+  <a href="#t-info">Info &amp; updates</a>
+  <a href="#t-help">Help, languages &amp; theme</a>
+  <p>Reference</p>
+  <a href="#how">How it works</a>
+  <a href="#os-notes">Windows &amp; Linux notes</a>
+  <a href="#vlans">VLANs</a>
+  <a href="#ports">Ports &amp; firewall</a>
+  <a href="#updates">Updates &amp; channels</a>
+  <a href="#cli">Command line</a>
+  <a href="#paths">Files &amp; paths</a>
+  <a href="#troubleshooting">Troubleshooting</a>
+  <a href="#uninstall">Uninstall</a>
+  <a href="#development">Development</a>
+</aside>
+
+<main id="main">
+
+<section id="features">
+  <div class="kicker">Features</div>
+  <h2>Everything you need to boot from the network</h2>
+  <p class="sub">One small appliance replaces a drawer full of USB sticks. It runs next to your existing router and never takes over its DHCP unless you ask it to.</p>
+  <div class="grid">
+    <div class="card"><div class="ic"><svg><use href="#i-disc"/></svg></div><h4>ISO library</h4><p>Resumable uploads of huge ISOs, folders that become submenus and automatic detection of the right boot method.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-dl"/></svg></div><h4>ISO catalog</h4><p>One click for the newest Ubuntu, Debian, Rocky, Proxmox, TrueNAS, Clonezilla or Memtest86+, checked against the vendor checksum.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-menu"/></svg></div><h4>Graphical boot menu</h4><p>Full-screen RHIS menu on UEFI, a coloured text menu on BIOS, and a 5 second auto-boot screen for known machines.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-wand"/></svg></div><h4>Unattended installs</h4><p>Six-step wizard for Windows autounattend.xml, Ubuntu autoinstall, Debian preseed, Kickstart and Proxmox answer.toml.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-pin"/></svg></div><h4>Machines &amp; groups</h4><p>Link a MAC address or a whole group to an ISO: next boot only, every boot, or preselected in the menu.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-pulse"/></svg></div><h4>Live clients</h4><p>See every client boot in real time: phase, firmware, ISO, progress and transfer speed.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-chart"/></svg></div><h4>Statistics &amp; logs</h4><p>Bandwidth graph, traffic per day, top ISOs, and live HTTP, TFTP and DHCP logs with filters.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-vm"/></svg></div><h4>Proxmox VMs</h4><p>Create a VM on Proxmox VE that network boots a chosen ISO with the right firmware, disks and NIC.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-net"/></svg></div><h4>Proxy DHCP &amp; VLANs</h4><p>Works beside any router. Add VLAN interfaces from the UI, or run a full DHCP server on an install network.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-lock"/></svg></div><h4>Secure Boot (optional)</h4><p>Microsoft-signed shim with signed iPXE for UEFI clients, and signed wimboot for Windows.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-mail"/></svg></div><h4>Own mail server</h4><p>Any SMTP server with STARTTLS or SSL/TLS for password resets and notifications.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-update"/></svg></div><h4>Updates from the UI</h4><p>Check and install updates with one click and switch between the production and test channel.</p></div>
+  </div>
+</section>
+
+<section id="requirements">
+  <div class="kicker">Before you start</div>
+  <h2>Requirements</h2>
+  <div class="tbl"><table>
+    <tr><th>What</th><th>Needed</th></tr>
+    <tr><td>Operating system</td><td><b>Debian 13 (trixie)</b>, amd64. Bare metal, a VM or a Proxmox LXC container.</td></tr>
+    <tr><td>Network</td><td>A static IP address (or a DHCP reservation) on the same network as the clients that boot. Other VLANs: see <a href="#vlans">VLANs</a>.</td></tr>
+    <tr><td>Disk</td><td>Room for your ISOs under <code>/srv/pxe</code>. In an LXC container plan about <b>twice</b> the ISO size (ISOs are unpacked there).</td></tr>
+    <tr><td>Resources</td><td>2 cores, 2 GB RAM is plenty.</td></tr>
+    <tr><td>Clients</td><td>Network boot enabled in the firmware. <b>Secure Boot off</b>, unless you turn on Secure Boot mode on the server.</td></tr>
+    <tr><td>Proxmox (LXC)</td><td>Proxmox VE 8.4 or 9.x.</td></tr>
+  </table></div>
+</section>
+
+<section id="install">
+  <div class="kicker">Install</div>
+  <h2>Up and running in five minutes</h2>
+  <p class="sub">Pick one of two ways. Both end with a web address, a username and a generated password, and nothing else to configure on the command line.</p>
+
+  <div class="tabs">
+    <div role="tablist" aria-label="Install method">
+      <button role="tab" id="tab-lxc" aria-controls="p-lxc" aria-selected="true">Proxmox LXC template</button>
+      <button role="tab" id="tab-oneliner" aria-controls="p-oneliner" aria-selected="false" tabindex="-1">Proxmox: one command</button>
+      <button role="tab" id="tab-deb" aria-controls="p-deb" aria-selected="false" tabindex="-1">Debian 13 installer</button>
+    </div>
+    <div role="tabpanel" id="p-lxc" aria-labelledby="tab-lxc">
+      <ol class="steps">
+        <li><b>Download the template</b>In Proxmox: storage <b>local</b> › <b>CT Templates</b> › <b>Download from URL</b>. Paste the address below, click <b>Query URL</b>, then <b>Download</b>.
+<pre><code>https://github.com/rhisijmuiden/pxe-boot-server/releases/latest/download/pxe-boot-server-debian-13-amd64.tar.zst</code></pre></li>
+        <li><b>Create the container</b>Unprivileged, <b>Nesting on</b>, 100 GB disk, 2 cores, 2048 MB RAM, network on the bridge (or VLAN tag) your clients boot from, static IP or DHCP reservation.</li>
+        <li><b>Start it and open the console</b>The login screen shows the web address, the username and a generated password.</li>
+      </ol>
+    </div>
+    <div role="tabpanel" id="p-oneliner" aria-labelledby="tab-oneliner" hidden>
+      <p>On the Proxmox host as root. It downloads the template (checksum checked), creates an unprivileged container with nesting, starts it and prints the URL, username and password.</p>
+<pre><code>bash &lt;(curl -fsSL https://raw.githubusercontent.com/rhisijmuiden/pxe-boot-server/main/lxc/proxmox-create-ct.sh)
+<span class="c"># options:</span>
+<span class="c">#   --ctid 134 --storage local-lvm --disk 150 --bridge vmbr0 --vlan 50 --ip 10.0.50.5/24 --gw 10.0.50.1</span></code></pre>
+      <p>More detail and container limits: <a href="https://github.com/rhisijmuiden/pxe-boot-server/blob/main/docs/proxmox-lxc.md">docs/proxmox-lxc.md</a>.</p>
+    </div>
+    <div role="tabpanel" id="p-deb" aria-labelledby="tab-deb" hidden>
+      <p>On a bare Debian 13 server, VM or container, as root:</p>
+<pre><code>curl -fsSL https://raw.githubusercontent.com/rhisijmuiden/pxe-boot-server/main/install.sh | bash
+<span class="c"># without curl:</span>
+wget -qO- https://raw.githubusercontent.com/rhisijmuiden/pxe-boot-server/main/install.sh | bash
+<span class="c"># test channel and a specific PXE interface:</span>
+curl -fsSL https://raw.githubusercontent.com/rhisijmuiden/pxe-boot-server/main/install.sh | bash -s -- --channel test --interface eth1</code></pre>
+      <p>The installer sets up nginx, dnsmasq, Samba, xorriso, syslinux, 7-Zip, Python and git, clones the code to <code>/opt/pxe-boot-server</code>, creates the users <code>pxeboot</code> (runs the app) and <code>pxe</code> (read-only Windows share), copies the iPXE files, downloads wimboot and configures everything. Running it again is safe: it updates code and configuration and keeps accounts and data.</p>
+    </div>
+  </div>
+  <p>At the end you see only what you need:</p>
+<pre><code>PXE Boot Server 1.7.0 is ready
+
+  URL:      http://192.168.1.20:80/
+  Username: admin
+  Password: 7kQm-x3Pd-Rt9v-Lw2a</code></pre>
+</section>
+
+<section id="first-run">
+  <div class="kicker">First sign-in</div>
+  <h2>A short wizard does the rest</h2>
+  <div class="two">
+    <figure class="shot"><img src="img/en/login.webp" alt="Sign-in page" loading="lazy"></figure>
+    <div>
+      <p>Open the address and sign in with the generated password. The welcome wizard then asks for:</p>
+      <ul>
+        <li>your own username and password (the generated one stops working),</li>
+        <li>your name and email address (for password resets),</li>
+        <li>the server name and default language,</li>
+        <li>the network interface(s) the clients boot from.</li>
+      </ul>
+      <p>The generated password stays on the console login screen until the wizard is done. Lost your password? Run <code>pxe-reset-admin</code> as root (in a container: <code>pct exec &lt;id&gt; -- pxe-reset-admin</code>), or use <b>Forgot password</b> once the mail server is set up.</p>
+    </div>
+  </div>
+</section>
+
+<section id="first-boot">
+  <div class="kicker">Quick start</div>
+  <h2>Your first network boot</h2>
+  <ol class="steps">
+    <li><b>Choose the network</b>In <a href="#t-network">Network &amp; PXE</a>, tick the interface the clients are on and keep <b>Proxy DHCP</b>. Your router keeps handing out addresses; this server only adds the boot information.</li>
+    <li><b>Add an ISO</b>Drop an ISO on the <a href="#t-library">ISO library</a> or pick one in the <a href="#t-catalog">ISO catalog</a>. It is detected and appears in the boot menu by itself.</li>
+    <li><b>Boot the client</b>Turn off Secure Boot, start the machine and choose network boot (often <kbd>F12</kbd>, <kbd>F11</kbd> or <kbd>Esc</kbd>). Pick the ISO in the menu.</li>
+    <li><b>Watch it go</b>Open <a href="#t-live">Live clients</a> to follow the boot and the transfer speed.</li>
+  </ol>
+</section>
+
+<section id="tour">
+  <div class="kicker">Tour</div>
+  <h2>Every screen, explained</h2>
+  <p class="sub">All admin pages share the same layout: the menu on the left, grouped into <b>Boot</b> and <b>System</b>, with <b>Info &amp; updates</b> and your account at the bottom. Click a screenshot to enlarge it.</p>
+
+  <div class="feature" id="t-dashboard">
+    <h3>Dashboard</h3>
+    <p>The overview: number of ISOs and folders, storage used, boots in the last 24 hours (UEFI vs BIOS), unique clients in the last week, the clients that are active right now, and a short explanation of how a client boots. A banner tells you when something still needs setting up, such as the PXE interface. The <b>Upload ISO</b> button is always one click away.</p>
+    <figure class="shot"><img src="img/en/dashboard.webp" alt="Dashboard" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-live">
+    <h3>Live clients</h3>
+    <p>Every client that is booting or installing right now gets a card with its name or MAC address, IP, firmware (efi or pcbios), hardware model, the ISO and answer file, and a phase bar: <b>iPXE › In menu › Loading › Installing › Finished</b>. While boot files are sent you see bytes, percentage and Mbit/s. Unattended installs report back when they are done. The counter next to <i>Live clients</i> in the menu shows how many are active.</p>
+    <figure class="shot"><img src="img/en/live.webp" alt="Live clients" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-stats">
+    <h3>Statistics</h3>
+    <p>Bandwidth right now and peak in the last minutes, boot files sent today, running tasks, a live bandwidth graph (in and out), the most booted ISOs of the last 30 days and boot traffic per day over the last 14 days.</p>
+    <figure class="shot"><img src="img/en/stats.webp" alt="Statistics" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-library">
+    <h3>ISO library</h3>
+    <ul>
+      <li><b>Upload</b>: drag ISOs onto the page or click to browse. Files are sent in 32 MB pieces; if the connection drops, the upload continues where it stopped.</li>
+      <li><b>Folders</b>: create folders on the left; every folder becomes a submenu in the boot menu. Move ISOs between folders from the <b>⋯</b> menu.</li>
+      <li><b>Detection</b>: each ISO is mounted (or unpacked with 7-Zip in a container) and the boot method is detected: Windows, Ubuntu, Debian installer or live, RHEL family, Fedora live, Arch, Proxmox or generic sanboot. The firmware badges show what it supports.</li>
+      <li><b>Override</b>: if an ISO doesn't boot, choose another method (for example memdisk) from its <b>⋯</b> menu, or click <b>Detect again</b>.</li>
+      <li><b>In menu</b>: the switch hides an ISO from the boot menu without deleting it.</li>
+      <li><b>Rescan</b>: ISOs copied straight into <code>/srv/pxe/isos</code> (scp, rsync, SMB) show up after a rescan.</li>
+    </ul>
+    <figure class="shot"><img src="img/en/library.webp" alt="ISO library" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-catalog">
+    <h3>ISO catalog</h3>
+    <p>Download popular images straight into the library, always the newest release: Ubuntu Server and Desktop, Debian netinst, Rocky Linux, Proxmox VE and Backup Server, TrueNAS, Clonezilla and Memtest86+. Every download is verified against the vendor's checksum and resumes after a restart. <b>Download from URL</b> fetches any other ISO. Progress is shown at the top of the page.</p>
+    <figure class="shot"><img src="img/en/catalog.webp" alt="ISO catalog" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-menu">
+    <h3>Boot menu</h3>
+    <p>What a client sees after it starts from the network. The preview is live and interactive: switch between <b>UEFI</b> and <b>Legacy BIOS</b> and between the <b>Boot menu</b> and the <b>Auto-boot screen</b>, click it and use the arrow keys to open folders. Set the menu title, the default entry (for example <i>Boot from local disk</i>) and the timeout; 0 waits until someone chooses. <i>Show the iPXE script</i> reveals the generated script.</p>
+    <figure class="shot"><img src="img/en/menu.webp" alt="Boot menu settings and preview" loading="lazy"></figure>
+    <div class="two">
+      <figure class="shot"><img src="img/bootmenu.webp" alt="The graphical UEFI boot menu on a client" loading="lazy"><figcaption>Boot menu on a UEFI client</figcaption></figure>
+      <figure class="shot"><img src="img/autoboot.webp" alt="Auto-boot screen for a known machine" loading="lazy"><figcaption>Auto-boot screen for a known machine</figcaption></figure>
+    </div>
+    <p>The menu has sections for <b>unattended installs</b>, <b>folders</b> and <b>system</b> (local disk, system info, iPXE shell, reboot). A machine with a rule gets the auto-boot screen: it shows what will happen (for example <i>the disk will be wiped</i>) and starts after 5 seconds unless you press an arrow key. Keys: <kbd>↑</kbd><kbd>↓</kbd> select, <kbd>Enter</kbd> boot, <kbd>Esc</kbd> back, <kbd>L</kbd> local disk.</p>
+  </div>
+
+  <div class="feature" id="t-answers">
+    <h3>Answer files <span class="tag">unattended</span></h3>
+    <p>Turn an install into a hands-off one. The wizard has six steps (<b>ISO, System, Accounts, Disk &amp; network, Software, Review</b>) and shows the generated file live on the right. The format follows from the ISO:</p>
+    <div class="tbl"><table>
+      <tr><th>ISO</th><th>Format</th><th>Highlights</th></tr>
+      <tr><td>Windows 10/11/Server</td><td><code>autounattend.xml</code></td><td>Edition read from the ISO, product key or generic key, local admin, ask for disk or wipe a chosen disk, skip Win11 checks and Microsoft account</td></tr>
+      <tr><td>Ubuntu</td><td>autoinstall (cloud-init)</td><td>Hostname, user, SSH key, LVM/direct layout, packages, static IP</td></tr>
+      <tr><td>Debian</td><td><code>preseed.cfg</code></td><td>Mirror, tasks (server, desktop), partitioning, post command</td></tr>
+      <tr><td>Rocky / Alma / RHEL / Fedora</td><td>Kickstart <code>ks.cfg</code></td><td>Packages, partitioning, users</td></tr>
+      <tr><td>Proxmox VE / PBS</td><td><code>answer.toml</code></td><td>ZFS RAID level, mail, keymap; the server builds a copy of the ISO that fetches the answer over HTTP</td></tr>
+    </table></div>
+    <p>Every answer file also becomes its own entry in the boot menu. Machine names from <i>Machines</i> become the hostname or Windows computer name. Passwords are stored hashed.</p>
+    <div class="two">
+      <figure class="shot"><img src="img/en/answers.webp" alt="Answer files list" loading="lazy"></figure>
+      <figure class="shot"><img src="img/en/answer-wizard.webp" alt="Answer file wizard" loading="lazy"></figure>
+    </div>
+    <div class="note warn"><p>An unattended entry wipes the chosen disk without asking. Link it to a machine with <b>Next boot only</b> so it installs exactly once.</p></div>
+  </div>
+
+  <div class="feature" id="t-machines">
+    <h3>Machines &amp; groups</h3>
+    <p>Boot rules per MAC address or per group: which ISO, with or without an answer file, and when:</p>
+    <ul>
+      <li><b>Next boot only</b>: installs once, then the machine gets the normal menu again. Re-arm it with one click.</li>
+      <li><b>Every boot</b>: always boots this ISO (handy for diskless or kiosk machines).</li>
+      <li><b>Menu, preselected</b>: shows the menu with this entry highlighted.</li>
+    </ul>
+    <p><b>Groups</b> share one rule. A group can catch unknown machines by <b>MAC prefix</b>, for example <code>52:54:00</code> for all Proxmox/QEMU VMs or <code>bc:24:11</code> for newer Proxmox VMs. A machine without its own ISO follows its group. Last seen shows when the machine last booted.</p>
+    <figure class="shot"><img src="img/en/machines.webp" alt="Machines and groups" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-proxmox">
+    <h3>Proxmox VMs</h3>
+    <p>Connect a Proxmox VE host with an API token (host, token ID, secret, default node, storage and bridge) and create VMs that network boot a chosen ISO, optionally with an answer file. The server sets the right boot order, a 2 MB OVMF EFI disk for UEFI PXE, VirtIO for Linux and SATA + E1000 + TPM 2.0 for Windows, links the VM's MAC as a machine and can start it right away. VMs created here are listed with their status.</p>
+    <figure class="shot"><img src="img/en/proxmox.webp" alt="Proxmox VMs" loading="lazy"></figure>
+    <div class="note"><p>Create the token in Proxmox under Datacenter › Permissions › API Tokens. It needs rights to create and start VMs on the chosen node and storage.</p></div>
+  </div>
+
+  <div class="feature" id="t-logs">
+    <h3>Boot log &amp; server logs</h3>
+    <p>The <b>Boot log</b> lists every client that loaded the menu and what it chose: time, event, MAC, IP, firmware and ISO, with a <i>Link</i> button to turn a MAC into a machine rule. <b>Server logs</b> shows live HTTP requests (nginx), TFTP transfers and DHCP/PXE answers (dnsmasq), filterable on IP, MAC or file name. Turn on <i>Log every DHCP and PXE answer</i> in Network &amp; PXE when you are debugging.</p>
+    <div class="two">
+      <figure class="shot"><img src="img/en/bootlog.webp" alt="Boot log" loading="lazy"></figure>
+      <figure class="shot"><img src="img/en/logs.webp" alt="Server logs" loading="lazy"></figure>
+    </div>
+  </div>
+
+  <div class="feature" id="t-network">
+    <h3>Network &amp; PXE <span class="tag">admin</span></h3>
+    <ul>
+      <li><b>Network interfaces</b>: tick the interface(s) to answer PXE requests on. Override the server IP if needed.</li>
+      <li><b>UEFI loader</b>: <code>snponly.efi</code> (default, uses the firmware's drivers so the USB keyboard keeps working) or <code>ipxe.efi</code> (own drivers, for NICs without good UEFI support).</li>
+      <li><b>Secure Boot</b>: UEFI clients get the Microsoft-signed shim and signed iPXE.</li>
+      <li><b>DHCP mode</b>: <i>Proxy DHCP</i> (recommended) next to your router, or <i>Full DHCP server</i> with range, gateway, DNS and lease time for an isolated install network or DHCP relay.</li>
+      <li><b>VLAN interfaces</b>: add a tagged interface (for example <code>eth0.50</code> with <code>10.0.50.5/24</code>) and tick it to serve PXE in that VLAN.</li>
+    </ul>
+    <p>Click <b>Apply and restart PXE</b> to write the dnsmasq configuration.</p>
+    <figure class="shot"><img src="img/en/network.webp" alt="Network and PXE" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-users">
+    <h3>Users <span class="tag">admin</span></h3>
+    <p>Add people who can sign in. <b>Administrator</b> can do everything; <b>Operator</b> can do everything except users, mail server, network and updates. Each user has their own language.</p>
+    <figure class="shot"><img src="img/en/users.webp" alt="Users" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-mail">
+    <h3>Mail server <span class="tag">admin</span></h3>
+    <p>Use your own SMTP server: host, port, encryption (<b>STARTTLS</b> on 587 or <b>SSL/TLS</b> on 465, TLS 1.2 minimum), certificate check, username and password, from address and name, reply-to. Choose who gets notifications and for what: a finished ISO upload and a finished unattended install. <b>Send test email</b> checks everything in one go. Mail is also used for password reset links.</p>
+    <figure class="shot"><img src="img/en/mail.webp" alt="Mail server" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-settings">
+    <h3>Settings</h3>
+    <p>Server name, default language, the ISO directory, the password of the read-only Windows share (generate a new one with one click) and your own account: name, email, password and theme.</p>
+    <figure class="shot"><img src="img/en/settings.webp" alt="Settings" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-info">
+    <h3>Info &amp; updates</h3>
+    <p>Click <b>Info &amp; updates</b> at the bottom left. You see the version, commit and branch, install date and operating system. Choose the <b>update channel</b>: <i>Production (main)</i> for stable releases or <i>Test (test)</i> for the newest features. <b>Check for updates</b> compares with GitHub; <b>Update now</b> installs it, runs the migration script and restarts the app while you watch the log.</p>
+    <figure class="shot"><img src="img/en/info.webp" alt="Info and updates dialog" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-help">
+    <h3>Help, languages &amp; theme</h3>
+    <p><b>Help &amp; how-tos</b> holds the same guides as this page inside the app: getting started, how booting works, VLANs with UniFi, firewall rules, Windows, Linux &amp; answer files and troubleshooting, filled in with your own server address. Switch between <b>EN</b> and <b>NL</b> at the top right, and between light and dark with the moon icon.</p>
+    <div class="two">
+      <figure class="shot"><img src="img/en/help.webp" alt="Help and how-tos" loading="lazy"></figure>
+      <figure class="shot"><img src="img/en/library-light.webp" alt="Light theme" loading="lazy"></figure>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="kicker">Reference</div>
+  <h2>How it works</h2>
+  <div class="flow">
+    <div><small>UDP 67/4011</small><b>PXE request</b><span>Firmware asks for a boot file; dnsmasq answers as proxy DHCP.</span></div>
+    <div><small>TFTP 69</small><b>iPXE loads</b><span><code>undionly.kpxe</code> (BIOS) or <code>snponly.efi</code> (UEFI).</span></div>
+    <div><small>HTTP 80</small><b>Menu</b><span>iPXE fetches <code>/ipxe/boot.ipxe</code>; folders become submenus.</span></div>
+    <div><small>HTTP / SMB 445</small><b>Boot ISO</b><span>With the method that fits the ISO.</span></div>
+  </div>
+  <div class="tbl"><table>
+    <tr><th>Method</th><th>Used for</th><th>How</th></tr>
+    <tr><td>wimboot</td><td>Windows 10, 11, Server, WinPE</td><td>Loads <code>boot.wim</code>; Setup reads the rest of the ISO from the read-only share <code>\\server\pxe</code>.</td></tr>
+    <tr><td>kernel + initrd</td><td>Ubuntu, Debian, Rocky/Alma/RHEL/Fedora, Arch, Proxmox VE/PBS/PMG</td><td>Kernel and initrd from the mounted ISO over HTTP, with the right options to find the rest.</td></tr>
+    <tr><td>sanboot</td><td>Everything else (tools, firmware updaters)</td><td>The ISO becomes a virtual CD-ROM over HTTP.</td></tr>
+    <tr><td>memdisk</td><td>Small ISOs, Legacy BIOS only</td><td>The whole ISO is loaded into RAM.</td></tr>
+  </table></div>
+  <p>The iPXE files contain a small embedded script that loads the menu from the server that answered the PXE request (or from <code>next-server</code>), so there is no chainload loop and DHCP option 66/67 on a router works as well.</p>
+</section>
+
+<section id="os-notes">
+  <h2>Windows &amp; Linux notes</h2>
+  <div class="two">
+    <div>
+      <h3>Windows</h3>
+      <ul>
+        <li>The same ISO boots on UEFI and Legacy BIOS.</li>
+        <li>Setup runs from the network share. Can't find a disk? The ISO lacks the storage driver (common with Intel VMD/RST): turn VMD off or add drivers to <code>boot.wim</code>.</li>
+        <li>Windows 11 checks TPM 2.0 and Secure Boot <i>capability</i>, not whether Secure Boot is on.</li>
+        <li>No editions in the answer wizard? Click <b>Detect again</b> on the ISO.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Linux</h3>
+      <ul>
+        <li>Ubuntu loads the whole ISO into RAM: the client needs ISO size + 1 GB of memory.</li>
+        <li>Debian netinst/DVD boots the matching network installer, downloaded once per release.</li>
+        <li>Proxmox VE loads the ISO into memory (about 1.5 GB).</li>
+        <li>Proxmox VMs with UEFI need a <b>2 MB OVMF</b> EFI disk to PXE boot; SeaBIOS works as is.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="vlans">
+  <h2>Booting across VLANs</h2>
+  <p class="sub">PXE starts with a broadcast that stays inside its VLAN. Three ways to reach other networks; the examples use a UniFi UDM-Pro but the ideas work with any router.</p>
+  <div class="tabs">
+    <div role="tablist" aria-label="VLAN options">
+      <button role="tab" id="tab-va" aria-controls="p-va" aria-selected="true">A · Leg in every VLAN</button>
+      <button role="tab" id="tab-vb" aria-controls="p-vb" aria-selected="false" tabindex="-1">B · DHCP option 66/67</button>
+      <button role="tab" id="tab-vc" aria-controls="p-vc" aria-selected="false" tabindex="-1">C · Install VLAN + relay</button>
+    </div>
+    <div role="tabpanel" id="p-va" aria-labelledby="tab-va">
+      <div class="note tip"><p>Recommended: Legacy BIOS and UEFI on every VLAN, no firewall changes.</p></div>
+      <ol class="steps">
+        <li><b>Tag the VLANs on the switch port</b>Set the server's switch port to carry the VLANs as tagged networks, with the main network native. In a Proxmox container, add a network card per VLAN tag instead.</li>
+        <li><b>Add a VLAN interface</b>In Network &amp; PXE › <i>Add VLAN interface</i>: physical interface, VLAN ID and a free static address (for example <code>10.0.50.5/24</code>).</li>
+        <li><b>Tick it and apply</b>dnsmasq now answers as proxy DHCP in that VLAN. Your router keeps handing out addresses.</li>
+      </ol>
+    </div>
+    <div role="tabpanel" id="p-vb" aria-labelledby="tab-vb" hidden>
+      <ol class="steps">
+        <li><b>Enable Network Boot</b>UniFi: Settings › Networks › your network › DHCP › Network Boot.</li>
+        <li><b>Fill in server and file</b>Server: the PXE server's IP. Filename: <code>snponly.efi</code> for UEFI or <code>undionly.kpxe</code> for Legacy BIOS.</li>
+        <li><b>Allow the traffic</b>Add the firewall rules below.</li>
+      </ol>
+      <div class="note"><p>One file name per network, so a network is either UEFI or BIOS. Most current hardware is UEFI.</p></div>
+    </div>
+    <div role="tabpanel" id="p-vc" aria-labelledby="tab-vc" hidden>
+      <ol class="steps">
+        <li><b>Create an install network</b>Set its DHCP mode to <i>DHCP Relay</i>, pointing at the PXE server.</li>
+        <li><b>Full DHCP on the server</b>Network &amp; PXE › <i>Full DHCP server</i>, with a range in the install network, the router as gateway and your DNS.</li>
+        <li><b>Move machines there</b>Use a switch port profile while they install. Both BIOS and UEFI work.</li>
+      </ol>
+    </div>
+  </div>
+  <p>Full guide: <a href="https://github.com/rhisijmuiden/pxe-boot-server/blob/main/docs/howto-vlan-unifi.md">docs/howto-vlan-unifi.md</a>.</p>
+</section>
+
+<section id="ports">
+  <h2>Ports &amp; firewall</h2>
+  <div class="tbl"><table>
+    <tr><th>Protocol</th><th>Port</th><th>Used for</th></tr>
+    <tr><td>UDP</td><td>67, 4011</td><td>DHCP / proxy DHCP</td></tr>
+    <tr><td>UDP</td><td>69</td><td>TFTP: the iPXE boot file</td></tr>
+    <tr><td>UDP</td><td>30000–30100</td><td>TFTP data (dnsmasq is limited to this range)</td></tr>
+    <tr><td>TCP</td><td>80</td><td>Web interface, menu, kernels, ISOs, answer files</td></tr>
+    <tr><td>TCP</td><td>445</td><td>Windows Setup files (SMB, read-only)</td></tr>
+  </table></div>
+  <p>With the zone-based firewall of UniFi Network 9+, traffic between networks in the Internal zone is allowed by default. With separate zones or network isolation, add an Allow policy from the client network to the server.</p>
+</section>
+
+<section id="updates">
+  <h2>Updates &amp; channels</h2>
+  <p><code>main</code> is the production channel; <code>test</code> gets changes first. Switch and update in <a href="#t-info">Info &amp; updates</a>. The update pulls the code, runs <code>deploy/post-update.sh</code> (migrations, new packages, config) and restarts the app. ISOs, settings and accounts stay. A new LXC template is published with every release.</p>
+</section>
+
+<section id="cli">
+  <h2>Command line</h2>
+<pre><code><span class="c"># update from the shell (main or test)</span>
+sudo /opt/pxe-boot-server/bin/pxe-helper update main
+tail -f /var/log/pxe-boot-server/update.log
+
+<span class="c"># forgot the admin password: prints a new one</span>
+pxe-reset-admin
+
+<span class="c"># status of the services</span>
+systemctl status pxe-boot-server nginx dnsmasq smbd
+journalctl -u pxe-boot-server -f</code></pre>
+</section>
+
+<section id="paths">
+  <h2>Files &amp; paths</h2>
+  <div class="tbl"><table>
+    <tr><th>Path</th><th>Contents</th></tr>
+    <tr><td class="path">/opt/pxe-boot-server</td><td>Code (this repository)</td></tr>
+    <tr><td class="path">/srv/pxe/isos</td><td>Uploaded ISO files and folders</td></tr>
+    <tr><td class="path">/srv/pxe/mnt/&lt;id&gt;</td><td>Read-only mounts (or 7-Zip unpacks) of the ISOs</td></tr>
+    <tr><td class="path">/srv/pxe/tftp</td><td>iPXE boot files</td></tr>
+    <tr><td class="path">/var/lib/pxe-boot-server</td><td>Database and settings</td></tr>
+    <tr><td class="path">/var/log/pxe-boot-server</td><td>Update log</td></tr>
+  </table></div>
+</section>
+
+<section id="troubleshooting">
+  <h2>Troubleshooting</h2>
+  <details><summary>No PXE answer at all</summary><div>Check that the right interface is ticked in Network &amp; PXE and that dnsmasq runs (dashboard). On another VLAN, see <a href="#vlans">VLANs</a>. Turn on DHCP logging and watch <b>Server logs › DHCP</b>.</div></details>
+  <details><summary>"No boot server found"</summary><div>The DHCP answer contained neither proxy DHCP nor next-server. With option B, check the Network Boot server address.</div></details>
+  <details><summary>The menu loads but an ISO fails</summary><div>Open the ISO's <b>⋯</b> menu in the library, choose another boot method and try again.</div></details>
+  <details><summary>Keyboard doesn't work in the UEFI menu</summary><div>Use <code>snponly.efi</code> (the default). <code>ipxe.efi</code> brings its own drivers and on many PCs the USB keyboard then stops. If a client gets no network with snponly.efi, switch to ipxe.efi.</div></details>
+  <details><summary>Proxmox VM doesn't PXE boot with UEFI</summary><div>Give the VM an EFI disk in the <b>2 MB OVMF</b> format. The 4 MB format didn't boot from the network in our tests. SeaBIOS VMs work as they are.</div></details>
+  <details><summary>ISO stays on "mounting" in an LXC container</summary><div>Containers can't loop-mount ISOs, so the server unpacks them with 7-Zip into <code>/srv/pxe/mnt</code>. That needs free space equal to the ISO size and a few minutes for a large Windows ISO.</div></details>
+  <details><summary>Windows Setup: "Access denied" or no disk</summary><div>Run the installer or update again so the Samba share has its latest settings. No disk: the ISO misses the storage driver (Intel VMD/RST), see <a href="#os-notes">Windows notes</a>.</div></details>
+  <details><summary>The client keeps booting the menu instead of the disk</summary><div>Set the default entry to <b>Boot from local disk</b> in Boot menu; it is used after the timeout.</div></details>
+</section>
+
+<section id="uninstall">
+  <h2>Uninstall</h2>
+<pre><code>systemctl disable --now pxe-boot-server pxe-boot-vlans
+rm -rf /opt/pxe-boot-server /etc/systemd/system/pxe-boot-*.service /etc/sudoers.d/pxe-boot-server \
+       /etc/nginx/sites-enabled/pxe-boot-server /etc/dnsmasq.d/pxe-boot-server.conf
+systemctl restart nginx dnsmasq
+<span class="c"># ISOs and data stay in /srv/pxe and /var/lib/pxe-boot-server until you delete them.</span></code></pre>
+</section>
+
+<section id="development">
+  <h2>Development</h2>
+<pre><code>python3 -m venv venv &amp;&amp; . venv/bin/activate
+pip install -r requirements.txt pytest httpx
+PXE_DEV=1 PXE_DATA_DIR=/tmp/pxedev/data PXE_SRV_DIR=/tmp/pxedev/srv PXE_LOG_DIR=/tmp/pxedev/log \
+  uvicorn app.main:app --reload --port 8099
+python -m pytest -q tests</code></pre>
+  <p>With <code>PXE_DEV=1</code> the root helper is not called and the app serves ISO trees itself. User-facing text lives in <code>tools/strings.py</code>; run <code>python3 tools/strings.py</code> to regenerate the English and Dutch locale files. The house style is in <a href="https://github.com/rhisijmuiden/pxe-boot-server/blob/main/branding/huisstijlgids.md"><code>branding/</code></a>.</p>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <img class="logo-dark" src="assets/rhis-logo-wit.svg" alt="RHIS"><img class="logo-light" src="assets/rhis-logo.svg" alt="RHIS">
+  <span>PXE Boot Server · <a href="https://github.com/rhisijmuiden/pxe-boot-server">GitHub</a> · <a href="https://github.com/rhisijmuiden/pxe-boot-server/releases">Releases</a> · <a href="nl/">Nederlands</a></span>
+</footer>
+<script src="assets/site.js" defer></script>
+</body>
+</html>

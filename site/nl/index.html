@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PXE Boot Server · Documentatie</title>
+<meta name="description" content="Netwerk-bootserver voor Debian 13 die werkt als Ventoy over het netwerk. Upload ISO's en boot ze met UEFI en Legacy BIOS. Complete handleiding met screenshots.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="en" href="../">
+<link rel="preload" href="../assets/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Naar de inhoud</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-disc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 19h16"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h13"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16M8 15l4-5 3 3 5-6"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l5 5L9 20H4v-5zM13 6l5 5"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="i-vm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
+  <symbol id="i-net" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></symbol>
+  <symbol id="i-update" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-gh" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.700c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.100-1.500-1.100-1.500-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.7.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></symbol>
+</svg>
+
+<header class="top">
+  <a class="logo" href="#top" aria-label="PXE Boot Server">
+    <img class="logo-dark" src="../assets/rhis-logo-wit.svg" alt="RHIS"><img class="logo-light" src="../assets/rhis-logo.svg" alt="RHIS">
+    <span>PXE Boot Server</span>
+  </a>
+  <nav aria-label="Hoofdmenu">
+    <a href="#features">Functies</a><a href="#install">Installeren</a><a href="#tour">Rondleiding</a><a href="#how">Zo werkt het</a><a href="#vlans">VLAN's</a><a href="#troubleshooting">Problemen</a>
+  </nav>
+  <div class="pill" role="group" aria-label="Taal"><a href="../" hreflang="en">EN</a><a class="on" href="./" hreflang="nl" aria-current="true">NL</a></div>
+  <button class="icon-btn" id="themeBtn" type="button" aria-label="Wissel tussen licht en donker"><svg><use href="#i-moon"/></svg></button>
+  <a class="icon-btn" href="https://github.com/rhisijmuiden/pxe-boot-server" aria-label="GitHub-repository"><svg><use href="#i-gh"/></svg></a>
+</header>
+
+<div class="hero" id="top">
+  <span class="eyebrow"><span class="dot"></span><b>v1.7.0</b> · Debian 13 · UEFI + Legacy BIOS</span>
+  <h1>Boot elke ISO <em>via het netwerk</em></h1>
+  <p class="lead">Zoals Ventoy, maar voor je hele netwerk. Zet ISO's in een webinterface, sorteer ze in mappen en boot ze op elke machine: Windows, Linux, Proxmox en al je rescue-tools. Inclusief onbeheerde installaties.</p>
+  <div class="cta">
+    <a class="btn primary" href="#install"><svg><use href="#i-dl"/></svg>Installeren met één commando</a>
+    <a class="btn" href="#tour">Bekijk de rondleiding</a>
+    <a class="btn" href="https://github.com/rhisijmuiden/pxe-boot-server"><svg><use href="#i-gh"/></svg>GitHub</a>
+  </div>
+  <div class="install"><code>curl -fsSL https://raw.githubusercontent.com/rhisijmuiden/pxe-boot-server/main/install.sh | bash</code><button class="copy" type="button">Kopieer</button></div>
+  <div class="hero-shot shot"><img src="../img/nl/dashboard.webp" alt="Dashboard van de PXE Boot Server" width="1920" height="1200"></div>
+</div>
+<div class="strip">
+  <div><b>UEFI + BIOS</b><span>één ISO, beide firmwaretypes</span></div>
+  <div><b>5 formaten</b><span>onbeheerde antwoordbestanden</span></div>
+  <div><b>10 ISO's</b><span>in de catalogus, één klik</span></div>
+  <div><b>EN / NL</b><span>licht en donker thema</span></div>
+</div>
+
+<div class="layout">
+<aside class="toc" aria-label="Op deze pagina">
+  <p>Starten</p>
+  <a href="#features">Functies</a>
+  <a href="#requirements">Vereisten</a>
+  <a href="#install">Installeren</a>
+  <a href="#first-run">Eerste keer inloggen</a>
+  <a href="#first-boot">Je eerste netwerkboot</a>
+  <p>Rondleiding</p>
+  <a href="#t-dashboard">Dashboard</a>
+  <a href="#t-live">Live clients</a>
+  <a href="#t-stats">Statistieken</a>
+  <a href="#t-library">ISO-bibliotheek</a>
+  <a href="#t-catalog">ISO-catalogus</a>
+  <a href="#t-menu">Bootmenu</a>
+  <a href="#t-answers">Antwoordbestanden</a>
+  <a href="#t-machines">Machines &amp; groepen</a>
+  <a href="#t-proxmox">Proxmox-VM's</a>
+  <a href="#t-logs">Bootlog &amp; serverlogs</a>
+  <a href="#t-network">Netwerk &amp; PXE</a>
+  <a href="#t-users">Gebruikers</a>
+  <a href="#t-mail">Mailserver</a>
+  <a href="#t-settings">Instellingen</a>
+  <a href="#t-info">Info &amp; updates</a>
+  <a href="#t-help">Help, talen &amp; thema</a>
+  <p>Naslag</p>
+  <a href="#how">Zo werkt het</a>
+  <a href="#os-notes">Windows &amp; Linux</a>
+  <a href="#vlans">VLAN's</a>
+  <a href="#ports">Poorten &amp; firewall</a>
+  <a href="#updates">Updates &amp; kanalen</a>
+  <a href="#cli">Commandoregel</a>
+  <a href="#paths">Bestanden &amp; paden</a>
+  <a href="#troubleshooting">Problemen oplossen</a>
+  <a href="#uninstall">Verwijderen</a>
+  <a href="#development">Ontwikkeling</a>
+</aside>
+
+<main id="main">
+
+<section id="features">
+  <div class="kicker">Functies</div>
+  <h2>Alles om vanaf het netwerk te booten</h2>
+  <p class="sub">Eén kleine appliance vervangt een la vol USB-sticks. Hij draait naast je bestaande router en neemt diens DHCP nooit over, tenzij je dat zelf wilt.</p>
+  <div class="grid">
+    <div class="card"><div class="ic"><svg><use href="#i-disc"/></svg></div><h4>ISO-bibliotheek</h4><p>Hervatbare uploads van grote ISO's, mappen die submenu's worden en automatische herkenning van de juiste bootmethode.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-dl"/></svg></div><h4>ISO-catalogus</h4><p>Eén klik voor de nieuwste Ubuntu, Debian, Rocky, Proxmox, TrueNAS, Clonezilla of Memtest86+, gecontroleerd met de checksum van de leverancier.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-menu"/></svg></div><h4>Grafisch bootmenu</h4><p>Schermvullend RHIS-menu op UEFI, een gekleurd tekstmenu op BIOS en een auto-bootscherm van 5 seconden voor bekende machines.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-wand"/></svg></div><h4>Onbeheerd installeren</h4><p>Wizard in zes stappen voor Windows autounattend.xml, Ubuntu autoinstall, Debian preseed, Kickstart en Proxmox answer.toml.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-pin"/></svg></div><h4>Machines &amp; groepen</h4><p>Koppel een MAC-adres of een hele groep aan een ISO: alleen de volgende boot, elke boot, of voorgeselecteerd in het menu.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-pulse"/></svg></div><h4>Live clients</h4><p>Zie elke client live booten: fase, firmware, ISO, voortgang en overdrachtssnelheid.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-chart"/></svg></div><h4>Statistieken &amp; logs</h4><p>Bandbreedtegrafiek, verkeer per dag, top-ISO's en live HTTP-, TFTP- en DHCP-logs met filters.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-vm"/></svg></div><h4>Proxmox-VM's</h4><p>Maak een VM op Proxmox VE die een gekozen ISO via het netwerk boot, met de juiste firmware, schijven en netwerkkaart.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-net"/></svg></div><h4>Proxy DHCP &amp; VLAN's</h4><p>Werkt naast elke router. Voeg VLAN-interfaces toe in de interface, of draai een volledige DHCP-server op een installatienetwerk.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-lock"/></svg></div><h4>Secure Boot (optioneel)</h4><p>Door Microsoft ondertekende shim met ondertekende iPXE voor UEFI-clients, en ondertekende wimboot voor Windows.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-mail"/></svg></div><h4>Eigen mailserver</h4><p>Elke SMTP-server met STARTTLS of SSL/TLS, voor wachtwoordherstel en meldingen.</p></div>
+    <div class="card"><div class="ic"><svg><use href="#i-update"/></svg></div><h4>Updaten vanuit de interface</h4><p>Met één klik updates zoeken en installeren, en wisselen tussen het productie- en testkanaal.</p></div>
+  </div>
+</section>
+
+<section id="requirements">
+  <div class="kicker">Voordat je begint</div>
+  <h2>Vereisten</h2>
+  <div class="tbl"><table>
+    <tr><th>Wat</th><th>Nodig</th></tr>
+    <tr><td>Besturingssysteem</td><td><b>Debian 13 (trixie)</b>, amd64. Fysiek, een VM of een Proxmox LXC-container.</td></tr>
+    <tr><td>Netwerk</td><td>Een vast IP-adres (of DHCP-reservering) op hetzelfde netwerk als de clients die booten. Andere VLAN's: zie <a href="#vlans">VLAN's</a>.</td></tr>
+    <tr><td>Schijf</td><td>Ruimte voor je ISO's onder <code>/srv/pxe</code>. In een LXC-container ongeveer <b>twee keer</b> de ISO-grootte (ISO's worden daar uitgepakt).</td></tr>
+    <tr><td>Resources</td><td>2 cores en 2 GB RAM is ruim voldoende.</td></tr>
+    <tr><td>Clients</td><td>Netwerkboot aan in de firmware. <b>Secure Boot uit</b>, tenzij je de Secure Boot-modus op de server aanzet.</td></tr>
+    <tr><td>Proxmox (LXC)</td><td>Proxmox VE 8.4 of 9.x.</td></tr>
+  </table></div>
+</section>
+
+<section id="install">
+  <div class="kicker">Installeren</div>
+  <h2>In vijf minuten draaien</h2>
+  <p class="sub">Kies een van de manieren. Ze eindigen allemaal met een webadres, een gebruikersnaam en een gegenereerd wachtwoord, en verder hoef je niets op de commandoregel in te stellen.</p>
+
+  <div class="tabs">
+    <div role="tablist" aria-label="Installatiemethode">
+      <button role="tab" id="tab-lxc" aria-controls="p-lxc" aria-selected="true">Proxmox LXC-template</button>
+      <button role="tab" id="tab-oneliner" aria-controls="p-oneliner" aria-selected="false" tabindex="-1">Proxmox: één commando</button>
+      <button role="tab" id="tab-deb" aria-controls="p-deb" aria-selected="false" tabindex="-1">Installer op Debian 13</button>
+    </div>
+    <div role="tabpanel" id="p-lxc" aria-labelledby="tab-lxc">
+      <ol class="steps">
+        <li><b>Download de template</b>In Proxmox: storage <b>local</b> › <b>CT Templates</b> › <b>Download from URL</b>. Plak het adres hieronder, klik <b>Query URL</b> en daarna <b>Download</b>.
+<pre><code>https://github.com/rhisijmuiden/pxe-boot-server/releases/latest/download/pxe-boot-server-debian-13-amd64.tar.zst</code></pre></li>
+        <li><b>Maak de container</b>Unprivileged, <b>Nesting aan</b>, 100 GB schijf, 2 cores, 2048 MB RAM, netwerk op de bridge (of VLAN-tag) waar je clients vanaf booten, vast IP of DHCP-reservering.</li>
+        <li><b>Start hem en open de console</b>Het inlogscherm toont het webadres, de gebruikersnaam en een gegenereerd wachtwoord.</li>
+      </ol>
+    </div>
+    <div role="tabpanel" id="p-oneliner" aria-labelledby="tab-oneliner" hidden>
+      <p>Op de Proxmox-host als root. Het script downloadt de template (checksum gecontroleerd), maakt een unprivileged container met nesting, start hem en toont URL, gebruikersnaam en wachtwoord.</p>
+<pre><code>bash &lt;(curl -fsSL https://raw.githubusercontent.com/rhisijmuiden/pxe-boot-server/main/lxc/proxmox-create-ct.sh)
+<span class="c"># opties:</span>
+<span class="c">#   --ctid 134 --storage local-lvm --disk 150 --bridge vmbr0 --vlan 50 --ip 10.0.50.5/24 --gw 10.0.50.1</span></code></pre>
+      <p>Meer details en de beperkingen van containers: <a href="https://github.com/rhisijmuiden/pxe-boot-server/blob/main/docs/proxmox-lxc.nl.md">docs/proxmox-lxc.nl.md</a>.</p>
+    </div>
+    <div role="tabpanel" id="p-deb" aria-labelledby="tab-deb" hidden>
+      <p>Op een kale Debian 13-server, VM of container, als root:</p>
+<pre><code>curl -fsSL https://raw.githubusercontent.com/rhisijmuiden/pxe-boot-server/main/install.sh | bash
+<span class="c"># zonder curl:</span>
+wget -qO- https://raw.githubusercontent.com/rhisijmuiden/pxe-boot-server/main/install.sh | bash
+<span class="c"># testkanaal en een specifieke PXE-interface:</span>
+curl -fsSL https://raw.githubusercontent.com/rhisijmuiden/pxe-boot-server/main/install.sh | bash -s -- --channel test --interface eth1</code></pre>
+      <p>De installer zet nginx, dnsmasq, Samba, xorriso, syslinux, 7-Zip, Python en git neer, cloont de code naar <code>/opt/pxe-boot-server</code>, maakt de gebruikers <code>pxeboot</code> (draait de app) en <code>pxe</code> (alleen-lezen Windows-share), kopieert de iPXE-bestanden, downloadt wimboot en configureert alles. Opnieuw draaien is veilig: code en configuratie worden bijgewerkt, accounts en data blijven.</p>
+    </div>
+  </div>
+  <p>Aan het eind zie je alleen wat je nodig hebt:</p>
+<pre><code>PXE Boot Server 1.7.0 is ready
+
+  URL:      http://192.168.1.20:80/
+  Username: admin
+  Password: 7kQm-x3Pd-Rt9v-Lw2a</code></pre>
+</section>
+
+<section id="first-run">
+  <div class="kicker">Eerste keer inloggen</div>
+  <h2>Een korte wizard doet de rest</h2>
+  <div class="two">
+    <figure class="shot"><img src="../img/nl/login.webp" alt="Inlogpagina" loading="lazy"></figure>
+    <div>
+      <p>Open het adres en log in met het gegenereerde wachtwoord. De welkomstwizard vraagt daarna om:</p>
+      <ul>
+        <li>je eigen gebruikersnaam en wachtwoord (het gegenereerde werkt daarna niet meer),</li>
+        <li>je naam en e-mailadres (voor wachtwoordherstel),</li>
+        <li>de servernaam en standaardtaal,</li>
+        <li>de netwerkinterface(s) waar de clients vanaf booten.</li>
+      </ul>
+      <p>Het gegenereerde wachtwoord blijft op het inlogscherm van de console staan tot de wizard klaar is. Wachtwoord kwijt? Draai <code>pxe-reset-admin</code> als root (in een container: <code>pct exec &lt;id&gt; -- pxe-reset-admin</code>), of gebruik <b>Wachtwoord vergeten</b> zodra de mailserver is ingesteld.</p>
+    </div>
+  </div>
+</section>
+
+<section id="first-boot">
+  <div class="kicker">Snel starten</div>
+  <h2>Je eerste netwerkboot</h2>
+  <ol class="steps">
+    <li><b>Kies het netwerk</b>Vink in <a href="#t-network">Netwerk &amp; PXE</a> de interface aan waar de clients op zitten en laat <b>Proxy DHCP</b> staan. Je router blijft adressen uitdelen; deze server voegt alleen de bootinformatie toe.</li>
+    <li><b>Voeg een ISO toe</b>Sleep een ISO naar de <a href="#t-library">ISO-bibliotheek</a> of kies er een in de <a href="#t-catalog">ISO-catalogus</a>. Hij wordt herkend en staat vanzelf in het bootmenu.</li>
+    <li><b>Boot de client</b>Zet Secure Boot uit, start de machine en kies netwerkboot (vaak <kbd>F12</kbd>, <kbd>F11</kbd> of <kbd>Esc</kbd>). Kies de ISO in het menu.</li>
+    <li><b>Kijk mee</b>Open <a href="#t-live">Live clients</a> om de boot en de snelheid te volgen.</li>
+  </ol>
+</section>
+
+<section id="tour">
+  <div class="kicker">Rondleiding</div>
+  <h2>Elk scherm uitgelegd</h2>
+  <p class="sub">Alle beheerpagina's hebben dezelfde opbouw: het menu links, gegroepeerd in <b>Booten</b> en <b>Systeem</b>, met <b>Info &amp; updates</b> en je account onderaan. Klik op een screenshot om hem te vergroten.</p>
+
+  <div class="feature" id="t-dashboard">
+    <h3>Dashboard</h3>
+    <p>Het overzicht: aantal ISO's en mappen, gebruikte opslag, boots in de laatste 24 uur (UEFI en BIOS), unieke clients in de afgelopen week, de clients die nu actief zijn en een korte uitleg van hoe een client boot. Een banner meldt wat nog ingesteld moet worden, zoals de PXE-interface. De knop <b>ISO uploaden</b> is altijd één klik weg.</p>
+    <figure class="shot"><img src="../img/nl/dashboard.webp" alt="Dashboard" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-live">
+    <h3>Live clients</h3>
+    <p>Elke client die nu boot of installeert krijgt een kaart met naam of MAC-adres, IP, firmware (efi of pcbios), hardwaremodel, de ISO en het antwoordbestand, en een fasebalk: <b>iPXE › In menu › Laden › Installeren › Klaar</b>. Tijdens het versturen van bootbestanden zie je bytes, percentage en Mbit/s. Onbeheerde installaties melden zich als ze klaar zijn. De teller naast <i>Live clients</i> in het menu laat zien hoeveel er actief zijn.</p>
+    <figure class="shot"><img src="../img/nl/live.webp" alt="Live clients" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-stats">
+    <h3>Statistieken</h3>
+    <p>Bandbreedte nu en de piek van de laatste minuten, bootbestanden verstuurd vandaag, lopende taken, een live bandbreedtegrafiek (in en uit), de meest gebootte ISO's van de laatste 30 dagen en het bootverkeer per dag over de laatste 14 dagen.</p>
+    <figure class="shot"><img src="../img/nl/stats.webp" alt="Statistieken" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-library">
+    <h3>ISO-bibliotheek</h3>
+    <ul>
+      <li><b>Uploaden</b>: sleep ISO's op de pagina of klik om te bladeren. Bestanden gaan in stukken van 32 MB; valt de verbinding weg, dan gaat de upload verder waar hij stopte.</li>
+      <li><b>Mappen</b>: maak links mappen aan; elke map wordt een submenu in het bootmenu. Verplaats ISO's via het <b>⋯</b>-menu.</li>
+      <li><b>Herkenning</b>: elke ISO wordt gemount (of in een container met 7-Zip uitgepakt) en de bootmethode wordt herkend: Windows, Ubuntu, Debian-installer of -live, RHEL-familie, Fedora live, Arch, Proxmox of algemene sanboot. De firmwarelabels tonen wat hij ondersteunt.</li>
+      <li><b>Overschrijven</b>: boot een ISO niet, kies dan een andere methode (bijvoorbeeld memdisk) in het <b>⋯</b>-menu, of klik <b>Opnieuw herkennen</b>.</li>
+      <li><b>In menu</b>: met de schakelaar verberg je een ISO in het bootmenu zonder hem te verwijderen.</li>
+      <li><b>Opnieuw scannen</b>: ISO's die je direct in <code>/srv/pxe/isos</code> zet (scp, rsync, SMB) verschijnen na een scan.</li>
+    </ul>
+    <figure class="shot"><img src="../img/nl/library.webp" alt="ISO-bibliotheek" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-catalog">
+    <h3>ISO-catalogus</h3>
+    <p>Download populaire images direct naar de bibliotheek, altijd de nieuwste release: Ubuntu Server en Desktop, Debian netinst, Rocky Linux, Proxmox VE en Backup Server, TrueNAS, Clonezilla en Memtest86+. Elke download wordt gecontroleerd met de checksum van de leverancier en gaat na een herstart verder. <b>Downloaden via URL</b> haalt elke andere ISO op. Bovenaan de pagina zie je de voortgang.</p>
+    <figure class="shot"><img src="../img/nl/catalog.webp" alt="ISO-catalogus" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-menu">
+    <h3>Bootmenu</h3>
+    <p>Wat een client te zien krijgt nadat hij vanaf het netwerk start. De preview is live en interactief: wissel tussen <b>UEFI</b> en <b>Legacy BIOS</b> en tussen het <b>bootmenu</b> en het <b>auto-bootscherm</b>, klik erop en open mappen met de pijltjestoetsen. Stel de menutitel, de standaardkeuze (bijvoorbeeld <i>Start vanaf lokale schijf</i>) en de wachttijd in; 0 wacht tot iemand kiest. <i>Toon het iPXE-script</i> laat het gegenereerde script zien.</p>
+    <figure class="shot"><img src="../img/nl/menu.webp" alt="Instellingen en preview van het bootmenu" loading="lazy"></figure>
+    <div class="two">
+      <figure class="shot"><img src="../img/bootmenu.webp" alt="Het grafische UEFI-bootmenu op een client" loading="lazy"><figcaption>Bootmenu op een UEFI-client</figcaption></figure>
+      <figure class="shot"><img src="../img/autoboot.webp" alt="Auto-bootscherm voor een bekende machine" loading="lazy"><figcaption>Auto-bootscherm voor een bekende machine</figcaption></figure>
+    </div>
+    <p>Het menu heeft secties voor <b>onbeheerde installaties</b>, <b>mappen</b> en <b>systeem</b> (lokale schijf, systeeminfo, iPXE-shell, herstarten). Een machine met een regel krijgt het auto-bootscherm: dat laat zien wat er gaat gebeuren (bijvoorbeeld <i>de schijf wordt gewist</i>) en start na 5 seconden, tenzij je een pijltjestoets indrukt. Toetsen: <kbd>↑</kbd><kbd>↓</kbd> kiezen, <kbd>Enter</kbd> booten, <kbd>Esc</kbd> terug, <kbd>L</kbd> lokale schijf.</p>
+  </div>
+
+  <div class="feature" id="t-answers">
+    <h3>Antwoordbestanden <span class="tag">onbeheerd</span></h3>
+    <p>Maak van een installatie een handsfree installatie. De wizard heeft zes stappen (<b>ISO, Systeem, Accounts, Schijf &amp; netwerk, Software, Controleren</b>) en toont rechts live het gegenereerde bestand. Het formaat volgt uit de ISO:</p>
+    <div class="tbl"><table>
+      <tr><th>ISO</th><th>Formaat</th><th>Belangrijkste opties</th></tr>
+      <tr><td>Windows 10/11/Server</td><td><code>autounattend.xml</code></td><td>Editie uit de ISO, productcode of generieke code, lokale beheerder, schijf vragen of een gekozen schijf wissen, Win11-controles en Microsoft-account overslaan</td></tr>
+      <tr><td>Ubuntu</td><td>autoinstall (cloud-init)</td><td>Hostnaam, gebruiker, SSH-sleutel, LVM of direct, pakketten, vast IP</td></tr>
+      <tr><td>Debian</td><td><code>preseed.cfg</code></td><td>Mirror, taken (server, desktop), partitionering, commando na afloop</td></tr>
+      <tr><td>Rocky / Alma / RHEL / Fedora</td><td>Kickstart <code>ks.cfg</code></td><td>Pakketten, partitionering, gebruikers</td></tr>
+      <tr><td>Proxmox VE / PBS</td><td><code>answer.toml</code></td><td>ZFS RAID-niveau, mail, toetsenbord; de server bouwt een kopie van de ISO die het antwoord via HTTP ophaalt</td></tr>
+    </table></div>
+    <p>Elk antwoordbestand wordt ook een eigen keuze in het bootmenu. Namen uit <i>Machines</i> worden de hostnaam of Windows-computernaam. Wachtwoorden worden gehasht opgeslagen.</p>
+    <div class="two">
+      <figure class="shot"><img src="../img/nl/answers.webp" alt="Lijst met antwoordbestanden" loading="lazy"></figure>
+      <figure class="shot"><img src="../img/nl/answer-wizard.webp" alt="Wizard voor antwoordbestanden" loading="lazy"></figure>
+    </div>
+    <div class="note warn"><p>Een onbeheerde keuze wist de gekozen schijf zonder te vragen. Koppel hem aan een machine met <b>Alleen volgende boot</b>, dan installeert hij precies één keer.</p></div>
+  </div>
+
+  <div class="feature" id="t-machines">
+    <h3>Machines &amp; groepen</h3>
+    <p>Bootregels per MAC-adres of per groep: welke ISO, met of zonder antwoordbestand, en wanneer:</p>
+    <ul>
+      <li><b>Alleen volgende boot</b>: installeert één keer, daarna krijgt de machine weer het normale menu. Met één klik opnieuw activeren.</li>
+      <li><b>Elke boot</b>: boot altijd deze ISO (handig voor schijfloze of kioskmachines).</li>
+      <li><b>Menu, vooraf geselecteerd</b>: toont het menu met deze keuze geselecteerd.</li>
+    </ul>
+    <p><b>Groepen</b> delen één regel. Een groep kan onbekende machines vangen op <b>MAC-prefix</b>, bijvoorbeeld <code>52:54:00</code> voor alle Proxmox/QEMU-VM's of <code>bc:24:11</code> voor nieuwere Proxmox-VM's. Een machine zonder eigen ISO volgt zijn groep. <i>Laatst gezien</i> toont wanneer de machine voor het laatst bootte.</p>
+    <figure class="shot"><img src="../img/nl/machines.webp" alt="Machines en groepen" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-proxmox">
+    <h3>Proxmox-VM's</h3>
+    <p>Koppel een Proxmox VE-host met een API-token (host, token-ID, secret, standaardnode, storage en bridge) en maak VM's die een gekozen ISO via het netwerk booten, eventueel met een antwoordbestand. De server zet de juiste bootvolgorde, een 2 MB OVMF EFI-schijf voor UEFI-PXE, VirtIO voor Linux en SATA + E1000 + TPM 2.0 voor Windows, koppelt het MAC-adres van de VM als machine en kan hem direct starten. Hier gemaakte VM's staan met hun status in een lijst.</p>
+    <figure class="shot"><img src="../img/nl/proxmox.webp" alt="Proxmox-VM's" loading="lazy"></figure>
+    <div class="note"><p>Maak het token in Proxmox onder Datacenter › Permissions › API Tokens. Het heeft rechten nodig om VM's te maken en te starten op de gekozen node en storage.</p></div>
+  </div>
+
+  <div class="feature" id="t-logs">
+    <h3>Bootlog &amp; serverlogs</h3>
+    <p>Het <b>Bootlog</b> toont elke client die het menu laadde en wat hij koos: tijd, gebeurtenis, MAC, IP, firmware en ISO, met een knop <i>Koppelen</i> om van een MAC een machineregel te maken. <b>Serverlogs</b> laat live de HTTP-verzoeken (nginx), TFTP-overdrachten en DHCP/PXE-antwoorden (dnsmasq) zien, te filteren op IP, MAC of bestandsnaam. Zet bij het zoeken naar problemen <i>Elk DHCP- en PXE-antwoord loggen</i> aan in Netwerk &amp; PXE.</p>
+    <div class="two">
+      <figure class="shot"><img src="../img/nl/bootlog.webp" alt="Bootlog" loading="lazy"></figure>
+      <figure class="shot"><img src="../img/nl/logs.webp" alt="Serverlogs" loading="lazy"></figure>
+    </div>
+  </div>
+
+  <div class="feature" id="t-network">
+    <h3>Netwerk &amp; PXE <span class="tag">beheerder</span></h3>
+    <ul>
+      <li><b>Netwerkinterfaces</b>: vink de interface(s) aan die PXE-verzoeken beantwoorden. Overschrijf zo nodig het IP-adres van de server.</li>
+      <li><b>UEFI-loader</b>: <code>snponly.efi</code> (standaard, gebruikt de drivers van de firmware zodat het USB-toetsenbord blijft werken) of <code>ipxe.efi</code> (eigen drivers, voor netwerkkaarten zonder goede UEFI-ondersteuning).</li>
+      <li><b>Secure Boot</b>: UEFI-clients krijgen de door Microsoft ondertekende shim en ondertekende iPXE.</li>
+      <li><b>DHCP-modus</b>: <i>Proxy DHCP</i> (aanbevolen) naast je router, of <i>Volledige DHCP-server</i> met bereik, gateway, DNS en leasetijd voor een afgeschermd installatienetwerk of DHCP-relay.</li>
+      <li><b>VLAN-interfaces</b>: voeg een getagde interface toe (bijvoorbeeld <code>eth0.50</code> met <code>10.0.50.5/24</code>) en vink hem aan om PXE in dat VLAN te bedienen.</li>
+    </ul>
+    <p>Klik <b>Toepassen en PXE herstarten</b> om de dnsmasq-configuratie weg te schrijven.</p>
+    <figure class="shot"><img src="../img/nl/network.webp" alt="Netwerk en PXE" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-users">
+    <h3>Gebruikers <span class="tag">beheerder</span></h3>
+    <p>Voeg mensen toe die kunnen inloggen. Een <b>beheerder</b> mag alles; een <b>operator</b> mag alles behalve gebruikers, mailserver, netwerk en updates. Elke gebruiker heeft een eigen taal.</p>
+    <figure class="shot"><img src="../img/nl/users.webp" alt="Gebruikers" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-mail">
+    <h3>Mailserver <span class="tag">beheerder</span></h3>
+    <p>Gebruik je eigen SMTP-server: host, poort, versleuteling (<b>STARTTLS</b> op 587 of <b>SSL/TLS</b> op 465, minimaal TLS 1.2), certificaatcontrole, gebruikersnaam en wachtwoord, afzenderadres en -naam, reply-to. Kies wie meldingen krijgt en waarvoor: een voltooide ISO-upload en een voltooide onbeheerde installatie. <b>Testmail versturen</b> controleert alles in één keer. Mail wordt ook gebruikt voor links om je wachtwoord te herstellen.</p>
+    <figure class="shot"><img src="../img/nl/mail.webp" alt="Mailserver" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-settings">
+    <h3>Instellingen</h3>
+    <p>Servernaam, standaardtaal, de ISO-map, het wachtwoord van de alleen-lezen Windows-share (met één klik een nieuw genereren) en je eigen account: naam, e-mail, wachtwoord en thema.</p>
+    <figure class="shot"><img src="../img/nl/settings.webp" alt="Instellingen" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-info">
+    <h3>Info &amp; updates</h3>
+    <p>Klik linksonder op <b>Info &amp; updates</b>. Je ziet de versie, commit en branch, installatiedatum en het besturingssysteem. Kies het <b>updatekanaal</b>: <i>Productie (main)</i> voor stabiele releases of <i>Test (test)</i> voor de nieuwste functies. <b>Controleren op updates</b> vergelijkt met GitHub; <b>Nu updaten</b> installeert de update, draait het migratiescript en herstart de app terwijl je het log meeleest.</p>
+    <figure class="shot"><img src="../img/nl/info.webp" alt="Venster Info en updates" loading="lazy"></figure>
+  </div>
+
+  <div class="feature" id="t-help">
+    <h3>Help, talen &amp; thema</h3>
+    <p><b>Help &amp; how-to's</b> bevat dezelfde handleidingen als deze pagina, in de app zelf: aan de slag, zo werkt booten, VLAN's met UniFi, firewallregels, Windows, Linux &amp; antwoordbestanden en problemen oplossen, ingevuld met het adres van je eigen server. Wissel rechtsboven tussen <b>EN</b> en <b>NL</b>, en met het maantje tussen licht en donker.</p>
+    <div class="two">
+      <figure class="shot"><img src="../img/nl/help.webp" alt="Help en how-to's" loading="lazy"></figure>
+      <figure class="shot"><img src="../img/nl/library-light.webp" alt="Licht thema" loading="lazy"></figure>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="kicker">Naslag</div>
+  <h2>Zo werkt het</h2>
+  <div class="flow">
+    <div><small>UDP 67/4011</small><b>PXE-verzoek</b><span>De firmware vraagt om een bootbestand; dnsmasq antwoordt als proxy DHCP.</span></div>
+    <div><small>TFTP 69</small><b>iPXE laadt</b><span><code>undionly.kpxe</code> (BIOS) of <code>snponly.efi</code> (UEFI).</span></div>
+    <div><small>HTTP 80</small><b>Menu</b><span>iPXE haalt <code>/ipxe/boot.ipxe</code> op; mappen worden submenu's.</span></div>
+    <div><small>HTTP / SMB 445</small><b>ISO booten</b><span>Met de methode die bij de ISO past.</span></div>
+  </div>
+  <div class="tbl"><table>
+    <tr><th>Methode</th><th>Voor</th><th>Hoe</th></tr>
+    <tr><td>wimboot</td><td>Windows 10, 11, Server, WinPE</td><td>Laadt <code>boot.wim</code>; Setup leest de rest van de ISO van de alleen-lezen share <code>\\server\pxe</code>.</td></tr>
+    <tr><td>kernel + initrd</td><td>Ubuntu, Debian, Rocky/Alma/RHEL/Fedora, Arch, Proxmox VE/PBS/PMG</td><td>Kernel en initrd uit de gemounte ISO via HTTP, met de juiste opties om de rest te vinden.</td></tr>
+    <tr><td>sanboot</td><td>Al het andere (tools, firmware-updaters)</td><td>De ISO wordt een virtuele cd-rom via HTTP.</td></tr>
+    <tr><td>memdisk</td><td>Kleine ISO's, alleen Legacy BIOS</td><td>De hele ISO wordt in het geheugen geladen.</td></tr>
+  </table></div>
+  <p>In de iPXE-bestanden zit een klein script dat het menu laadt van de server die het PXE-verzoek beantwoordde (of van <code>next-server</code>). Zo ontstaat er geen chainload-lus en werkt DHCP-optie 66/67 op een router ook.</p>
+</section>
+
+<section id="os-notes">
+  <h2>Windows &amp; Linux</h2>
+  <div class="two">
+    <div>
+      <h3>Windows</h3>
+      <ul>
+        <li>Dezelfde ISO boot op UEFI en Legacy BIOS.</li>
+        <li>Setup draait vanaf de netwerkshare. Vindt hij geen schijf? Dan mist de ISO de opslagdriver (vaak bij Intel VMD/RST): zet VMD uit of voeg drivers toe aan <code>boot.wim</code>.</li>
+        <li>Windows 11 controleert TPM 2.0 en of Secure Boot <i>mogelijk</i> is, niet of het aan staat.</li>
+        <li>Geen edities in de antwoordwizard? Klik <b>Opnieuw herkennen</b> bij de ISO.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Linux</h3>
+      <ul>
+        <li>Ubuntu laadt de hele ISO in het geheugen: de client heeft ISO-grootte + 1 GB RAM nodig.</li>
+        <li>Debian netinst/dvd boot de bijbehorende netwerkinstaller, die één keer per release wordt gedownload.</li>
+        <li>Proxmox VE laadt de ISO in het geheugen (ongeveer 1,5 GB).</li>
+        <li>Proxmox-VM's met UEFI hebben een EFI-schijf in <b>2 MB OVMF</b>-formaat nodig om via PXE te booten; SeaBIOS werkt zo.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="vlans">
+  <h2>Booten over VLAN's heen</h2>
+  <p class="sub">PXE begint met een broadcast die binnen het eigen VLAN blijft. Er zijn drie manieren om andere netwerken te bereiken; de voorbeelden gebruiken een UniFi UDM-Pro, maar het idee werkt met elke router.</p>
+  <div class="tabs">
+    <div role="tablist" aria-label="VLAN-opties">
+      <button role="tab" id="tab-va" aria-controls="p-va" aria-selected="true">A · Poot in elk VLAN</button>
+      <button role="tab" id="tab-vb" aria-controls="p-vb" aria-selected="false" tabindex="-1">B · DHCP-optie 66/67</button>
+      <button role="tab" id="tab-vc" aria-controls="p-vc" aria-selected="false" tabindex="-1">C · Installatie-VLAN + relay</button>
+    </div>
+    <div role="tabpanel" id="p-va" aria-labelledby="tab-va">
+      <div class="note tip"><p>Aanbevolen: Legacy BIOS en UEFI op elk VLAN, zonder firewallwijzigingen.</p></div>
+      <ol class="steps">
+        <li><b>Tag de VLAN's op de switchpoort</b>Laat de switchpoort van de server de VLAN's als getagde netwerken doorgeven, met het hoofdnetwerk native. In een Proxmox-container voeg je in plaats daarvan per VLAN-tag een netwerkkaart toe.</li>
+        <li><b>Voeg een VLAN-interface toe</b>In Netwerk &amp; PXE › <i>VLAN-interface toevoegen</i>: fysieke interface, VLAN-ID en een vrij vast adres (bijvoorbeeld <code>10.0.50.5/24</code>).</li>
+        <li><b>Vink hem aan en pas toe</b>dnsmasq antwoordt nu als proxy DHCP in dat VLAN. Je router blijft adressen uitdelen.</li>
+      </ol>
+    </div>
+    <div role="tabpanel" id="p-vb" aria-labelledby="tab-vb" hidden>
+      <ol class="steps">
+        <li><b>Zet Network Boot aan</b>UniFi: Settings › Networks › je netwerk › DHCP › Network Boot.</li>
+        <li><b>Vul server en bestand in</b>Server: het IP van de PXE-server. Bestandsnaam: <code>snponly.efi</code> voor UEFI of <code>undionly.kpxe</code> voor Legacy BIOS.</li>
+        <li><b>Sta het verkeer toe</b>Voeg de firewallregels hieronder toe.</li>
+      </ol>
+      <div class="note"><p>Eén bestandsnaam per netwerk, dus een netwerk is óf UEFI óf BIOS. De meeste hardware van nu is UEFI.</p></div>
+    </div>
+    <div role="tabpanel" id="p-vc" aria-labelledby="tab-vc" hidden>
+      <ol class="steps">
+        <li><b>Maak een installatienetwerk</b>Zet de DHCP-modus op <i>DHCP Relay</i>, gericht op de PXE-server.</li>
+        <li><b>Volledige DHCP op de server</b>Netwerk &amp; PXE › <i>Volledige DHCP-server</i>, met een bereik in het installatienetwerk, de router als gateway en je DNS.</li>
+        <li><b>Zet machines daarin</b>Gebruik een switchpoortprofiel zolang ze installeren. BIOS en UEFI werken allebei.</li>
+      </ol>
+    </div>
+  </div>
+  <p>Volledige handleiding: <a href="https://github.com/rhisijmuiden/pxe-boot-server/blob/main/docs/howto-vlan-unifi.nl.md">docs/howto-vlan-unifi.nl.md</a>.</p>
+</section>
+
+<section id="ports">
+  <h2>Poorten &amp; firewall</h2>
+  <div class="tbl"><table>
+    <tr><th>Protocol</th><th>Poort</th><th>Gebruikt voor</th></tr>
+    <tr><td>UDP</td><td>67, 4011</td><td>DHCP / proxy DHCP</td></tr>
+    <tr><td>UDP</td><td>69</td><td>TFTP: het iPXE-bootbestand</td></tr>
+    <tr><td>UDP</td><td>30000–30100</td><td>TFTP-data (dnsmasq blijft binnen dit bereik)</td></tr>
+    <tr><td>TCP</td><td>80</td><td>Webinterface, menu, kernels, ISO's, antwoordbestanden</td></tr>
+    <tr><td>TCP</td><td>445</td><td>Windows Setup-bestanden (SMB, alleen-lezen)</td></tr>
+  </table></div>
+  <p>Met de zonegebaseerde firewall van UniFi Network 9+ is verkeer tussen netwerken in de Internal-zone standaard toegestaan. Bij aparte zones of netwerkisolatie voeg je een Allow-policy toe van het clientnetwerk naar de server.</p>
+</section>
+
+<section id="updates">
+  <h2>Updates &amp; kanalen</h2>
+  <p><code>main</code> is het productiekanaal; <code>test</code> krijgt wijzigingen eerder. Wisselen en bijwerken doe je in <a href="#t-info">Info &amp; updates</a>. De update haalt de code op, draait <code>deploy/post-update.sh</code> (migraties, nieuwe pakketten, configuratie) en herstart de app. ISO's, instellingen en accounts blijven staan. Bij elke release verschijnt ook een nieuwe LXC-template.</p>
+</section>
+
+<section id="cli">
+  <h2>Commandoregel</h2>
+<pre><code><span class="c"># bijwerken vanaf de shell (main of test)</span>
+sudo /opt/pxe-boot-server/bin/pxe-helper update main
+tail -f /var/log/pxe-boot-server/update.log
+
+<span class="c"># beheerderswachtwoord kwijt: toont een nieuw wachtwoord</span>
+pxe-reset-admin
+
+<span class="c"># status van de services</span>
+systemctl status pxe-boot-server nginx dnsmasq smbd
+journalctl -u pxe-boot-server -f</code></pre>
+</section>
+
+<section id="paths">
+  <h2>Bestanden &amp; paden</h2>
+  <div class="tbl"><table>
+    <tr><th>Pad</th><th>Inhoud</th></tr>
+    <tr><td class="path">/opt/pxe-boot-server</td><td>Code (deze repository)</td></tr>
+    <tr><td class="path">/srv/pxe/isos</td><td>Geüploade ISO-bestanden en mappen</td></tr>
+    <tr><td class="path">/srv/pxe/mnt/&lt;id&gt;</td><td>Alleen-lezen mounts (of 7-Zip-uitpakken) van de ISO's</td></tr>
+    <tr><td class="path">/srv/pxe/tftp</td><td>iPXE-bootbestanden</td></tr>
+    <tr><td class="path">/var/lib/pxe-boot-server</td><td>Database en instellingen</td></tr>
+    <tr><td class="path">/var/log/pxe-boot-server</td><td>Updatelog</td></tr>
+  </table></div>
+</section>
+
+<section id="troubleshooting">
+  <h2>Problemen oplossen</h2>
+  <details><summary>Helemaal geen PXE-antwoord</summary><div>Controleer of de juiste interface is aangevinkt in Netwerk &amp; PXE en of dnsmasq draait (dashboard). Op een ander VLAN: zie <a href="#vlans">VLAN's</a>. Zet DHCP-logging aan en kijk in <b>Serverlogs › DHCP</b>.</div></details>
+  <details><summary>"No boot server found"</summary><div>Het DHCP-antwoord bevatte geen proxy DHCP en geen next-server. Bij optie B: controleer het serveradres bij Network Boot.</div></details>
+  <details><summary>Het menu laadt, maar een ISO mislukt</summary><div>Open het <b>⋯</b>-menu van de ISO in de bibliotheek, kies een andere bootmethode en probeer opnieuw.</div></details>
+  <details><summary>Toetsenbord werkt niet in het UEFI-menu</summary><div>Gebruik <code>snponly.efi</code> (de standaard). <code>ipxe.efi</code> neemt eigen drivers mee en op veel pc's stopt het USB-toetsenbord dan. Krijgt een client met snponly.efi geen netwerk, kies dan ipxe.efi.</div></details>
+  <details><summary>Proxmox-VM boot niet via PXE met UEFI</summary><div>Geef de VM een EFI-schijf in het <b>2 MB OVMF</b>-formaat. Het 4 MB-formaat bootte in onze tests niet vanaf het netwerk. SeaBIOS-VM's werken zo.</div></details>
+  <details><summary>ISO blijft op "mounten" staan in een LXC-container</summary><div>Containers kunnen geen ISO's loop-mounten, dus de server pakt ze met 7-Zip uit naar <code>/srv/pxe/mnt</code>. Daarvoor is vrije ruimte ter grootte van de ISO nodig, en een grote Windows-ISO duurt een paar minuten.</div></details>
+  <details><summary>Windows Setup: "Toegang geweigerd" of geen schijf</summary><div>Draai de installer of de update opnieuw, zodat de Samba-share de nieuwste instellingen heeft. Geen schijf: de ISO mist de opslagdriver (Intel VMD/RST), zie <a href="#os-notes">Windows</a>.</div></details>
+  <details><summary>De client boot steeds het menu in plaats van de schijf</summary><div>Zet in Bootmenu de standaardkeuze op <b>Start vanaf lokale schijf</b>; die wordt na de wachttijd gekozen.</div></details>
+</section>
+
+<section id="uninstall">
+  <h2>Verwijderen</h2>
+<pre><code>systemctl disable --now pxe-boot-server pxe-boot-vlans
+rm -rf /opt/pxe-boot-server /etc/systemd/system/pxe-boot-*.service /etc/sudoers.d/pxe-boot-server \
+       /etc/nginx/sites-enabled/pxe-boot-server /etc/dnsmasq.d/pxe-boot-server.conf
+systemctl restart nginx dnsmasq
+<span class="c"># ISO's en data blijven in /srv/pxe en /var/lib/pxe-boot-server tot je ze verwijdert.</span></code></pre>
+</section>
+
+<section id="development">
+  <h2>Ontwikkeling</h2>
+<pre><code>python3 -m venv venv &amp;&amp; . venv/bin/activate
+pip install -r requirements.txt pytest httpx
+PXE_DEV=1 PXE_DATA_DIR=/tmp/pxedev/data PXE_SRV_DIR=/tmp/pxedev/srv PXE_LOG_DIR=/tmp/pxedev/log \
+  uvicorn app.main:app --reload --port 8099
+python -m pytest -q tests</code></pre>
+  <p>Met <code>PXE_DEV=1</code> wordt de root-helper niet aangeroepen en serveert de app de ISO-bestanden zelf. Teksten voor gebruikers staan in <code>tools/strings.py</code>; draai <code>python3 tools/strings.py</code> om de Engelse en Nederlandse taalbestanden opnieuw te maken. De huisstijl staat in <a href="https://github.com/rhisijmuiden/pxe-boot-server/blob/main/branding/huisstijlgids.md"><code>branding/</code></a>.</p>
+</section>
+
+</main>
+</div>
+
+<footer>
+  <img class="logo-dark" src="../assets/rhis-logo-wit.svg" alt="RHIS"><img class="logo-light" src="../assets/rhis-logo.svg" alt="RHIS">
+  <span>PXE Boot Server · <a href="https://github.com/rhisijmuiden/pxe-boot-server">GitHub</a> · <a href="https://github.com/rhisijmuiden/pxe-boot-server/releases">Releases</a> · <a href="../">English</a></span>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

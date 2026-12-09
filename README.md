@@ -4,13 +4,19 @@
 
 *Nederlands: [README.nl.md](README.nl.md)*
 
+> **📖 Full documentation with screenshots: [rhisijmuiden.github.io/pxe-boot-server](https://rhisijmuiden.github.io/pxe-boot-server/)**
+
 A network boot server for Debian 13 that works like Ventoy over the network. Upload ISO files in the web interface, sort them into folders, and boot them on any machine on your network, with **UEFI and Legacy BIOS**.
 
 - **Windows** installers (10, 11, Server) through wimboot, with Setup reading the ISO from a built-in read-only Windows share.
 - **Linux**: Ubuntu, Debian (installer and live), Rocky/Alma/RHEL/Fedora, Arch and **Proxmox VE/PBS/PMG**, booted with the right kernel options over HTTP.
 - **Any other ISO** (tools, firmware updaters, rescue disks) through iPXE `sanboot`, or `memdisk` for Legacy BIOS.
 
-![Boot menu](docs/boot-menu.png)
+![Dashboard](site/img/en/dashboard.webp)
+
+| Live clients | Boot menu |
+|---|---|
+| ![Live clients](site/img/en/live.webp) | ![Boot menu](site/img/bootmenu.webp) |
 
 ## Features
 
