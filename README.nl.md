@@ -4,13 +4,19 @@
 
 *English: [README.md](README.md)*
 
+> **📖 Volledige documentatie met screenshots: [rhisijmuiden.github.io/pxe-boot-server/nl](https://rhisijmuiden.github.io/pxe-boot-server/nl/)**
+
 Een netwerkbootserver voor Debian 13 die werkt als Ventoy via het netwerk. Upload ISO-bestanden in de webinterface, zet ze in mappen en start ze op elke machine in je netwerk, met **UEFI en Legacy BIOS**.
 
 - **Windows**-installaties (10, 11, Server) via wimboot. Setup leest de ISO via een ingebouwde, alleen-lezen Windows-share.
 - **Linux**: Ubuntu, Debian (installer en live), Rocky/Alma/RHEL/Fedora, Arch en **Proxmox VE/PBS/PMG**, gestart met de juiste kernelopties via HTTP.
 - **Elke andere ISO** (tools, firmware-updates, rescue-schijven) via iPXE `sanboot`, of `memdisk` voor Legacy BIOS.
 
-![Bootmenu](docs/boot-menu.png)
+![Dashboard](site/img/nl/dashboard.webp)
+
+| Live clients | Bootmenu |
+|---|---|
+| ![Live clients](site/img/nl/live.webp) | ![Bootmenu](site/img/bootmenu.webp) |
 
 ## Functies
 
