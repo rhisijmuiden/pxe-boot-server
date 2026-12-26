@@ -94,6 +94,9 @@ install -D -m 644 "$HERE/files/needrestart.conf" "$ROOT/etc/needrestart/conf.d/p
 install -m 644 "$HERE/files/grub-default" "$ROOT/etc/default/grub"
 in_root systemctl enable -q systemd-networkd systemd-networkd-wait-online systemd-resolved systemd-timesyncd
 printf '127.0.0.1\tlocalhost\n127.0.1.1\tpxe-boot-server\n::1\tlocalhost ip6-localhost ip6-loopback\n' > "$ROOT/etc/hosts"
+# SSH over VM sockets is not used; its generator prints errors on the console in most VMs.
+install -d "$ROOT/etc/systemd/system-generators"
+ln -sfn /dev/null "$ROOT/etc/systemd/system-generators/systemd-ssh-generator"
 # In the repository, so it is updated together with the server.
 ln -sfn /opt/pxe-boot-server/bin/pxe-network "$ROOT/usr/local/sbin/pxe-network"
 
@@ -133,8 +136,8 @@ ID="pxe-appliance-$VERSION-$(date -u +%Y%m%d%H%M%S)"
 echo "$ID" > "$ISO/.disk/$ID"
 echo "PXE Boot Server $VERSION appliance" > "$ISO/.disk/info"
 sed "s/@VERSION@/$VERSION/g" "$HERE/files/iso-grub.cfg" > "$ISO/boot/grub/grub.cfg"
-install -m 644 "$HERE/files/theme.txt" "$HERE/files/background.png" "$ISO/boot/grub/"
-install -m 644 /usr/share/grub/unicode.pf2 "$ISO/boot/grub/unicode.pf2"
+install -m 644 "$HERE/files/theme.txt" "$HERE/files/background.png" "$HERE/files/select_c.png" "$ISO/boot/grub/"
+install -D -m 644 /usr/share/grub/unicode.pf2 "$ISO/boot/grub/fonts/unicode.pf2"
 printf 'search --no-floppy --set=root --file /.disk/%s\nset prefix=($root)/boot/grub\n' "$ID" > "$WORK/early.cfg"
 # Legacy BIOS: from CD (El Torito) and from USB (GRUB's hybrid MBR finds the same image).
 mkdir -p "$ISO/boot/grub/i386-pc"

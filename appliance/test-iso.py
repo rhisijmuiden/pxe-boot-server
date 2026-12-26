@@ -162,15 +162,18 @@ def firmware(name, secure):
 
 
 def install(vm):
-    # The boot menu's hotkey for a serial installation, until the installer answers.
-    shot = [False]
+    # First a look at the normal installation on the screen, then again over the serial console.
+    time.sleep(7)
+    vm.shot("1-bootmenu")
+    vm.monitor("sendkey i")
+    time.sleep(20)
+    vm.shot("2-installer")
+    vm.monitor("system_reset")
+    vm.forget()
 
+    # The boot menu's hotkey for a serial installation, until the installer answers.
     def poke():
-        if not shot[0] and time.time() - T0 > 6:
-            vm.shot("1-bootmenu")
-            shot[0] = True
-        if shot[0]:
-            vm.monitor("sendkey s")
+        vm.monitor("sendkey s")
         time.sleep(1.5)
     vm.until("Language / Taal", 180, poke)
     log("installer started")
@@ -330,11 +333,11 @@ def main():
         log("first start done, the console shows the sign-in details")
         print(re.sub(r"Password: \S+", "Password: <generated>", vm.text()))
         ip = STATIC if UEFI else re.search(rf"http://({re.escape(NET)}\.\d+):80/", vm.text())[1]
-        vm.shot("2-console")
         wait_web(ip, 30)
         sign_in(ip, password)
         log(f"signed in to the web interface on {ip}")
         bad = check_system(vm)
+        vm.shot("3-console")
         if client():
             log("ok   a client boots from the network")
         else:
