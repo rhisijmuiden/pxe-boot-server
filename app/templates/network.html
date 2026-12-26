@@ -66,4 +66,4 @@
 
 <details class="panel"><summary class="panel-h" style="cursor:pointer"><h2>{{ t('dnsmasq_conf') }}</h2></summary><div class="panel-b"><pre class="code">{{ conf }}</pre></div></details>
 {% endblock %}
-{% block scripts %}<script>PXEPage.network();</script>{% endblock %}
+{% block scripts %}<script nonce="{{ nonce }}">PXEPage.network();</script>{% endblock %}

@@ -32,4 +32,4 @@
   </div>
 </form>
 {% endblock %}
-{% block scripts %}<script>PXEPage.mail();</script>{% endblock %}
+{% block scripts %}<script nonce="{{ nonce }}">PXEPage.mail();</script>{% endblock %}

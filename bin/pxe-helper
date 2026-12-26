@@ -17,7 +17,7 @@ LOG_DIR=/var/log/pxe-boot-server
 ETC_DIR=/etc/pxe-boot-server
 VLAN_FILE=$ETC_DIR/vlans.conf
 DNSMASQ_CONF=/etc/dnsmasq.d/pxe-boot-server.conf
-BACKUP_DIR=/var/lib/pxe-boot-server/update-backups
+BACKUP_DIR=/var/backups/pxe-boot-server  # not below DATA_DIR: the app user can write there
 # shellcheck source=/dev/null
 [ -r "$ETC_DIR/helper.env" ] && . "$ETC_DIR/helper.env"
 
@@ -117,7 +117,8 @@ cmd_mount() {
   for _ in 1 2; do
     # UDF first: Windows ISOs only show a stub README through ISO 9660.
     if host mount -t udf -o loop,ro,nodev,nosuid,noexec -- "$iso" "$dir" 2>/dev/null; then return 0; fi
-    if err="$(host mount -o loop,ro,nodev,nosuid,noexec -- "$iso" "$dir" 2>&1)"; then return 0; fi
+    # The type is fixed: an upload must not reach the kernel's other filesystem drivers.
+    if err="$(host mount -t iso9660 -o loop,ro,nodev,nosuid,noexec -- "$iso" "$dir" 2>&1)"; then return 0; fi
     [[ "$err" == *"loop device"* ]] || break
     free_stale_loops
   done
@@ -139,19 +140,22 @@ cmd_umount() {
 }
 
 cmd_apply_dnsmasq() {
-  local src="$DATA_DIR/dnsmasq.conf"
-  [ -f "$src" ] || die "no staged config"
+  local staged="$DATA_DIR/dnsmasq.conf" src
+  [ -f "$staged" ] && [ ! -L "$staged" ] || die "no staged config"
+  # Check and install the same private copy: the app user can change the staged file at any moment.
+  src="$(mktemp)"
+  # shellcheck disable=SC2064
+  trap "rm -f '$src'" EXIT
+  head -c 65536 -- "$staged" > "$src"
   [ "$(stat -c %s "$src")" -lt 65536 ] || die "config too large"
   # Only plain dnsmasq options that the app generates are accepted.
-  if grep -Ev '^(#.*|)$' "$src" | grep -Evq '^(port|bind-dynamic|log-dhcp|quiet-dhcp|interface|enable-tftp|tftp-root|tftp-port-range|dhcp-match|dhcp-range|dhcp-option|dhcp-authoritative|dhcp-boot|dhcp-no-override|pxe-prompt|pxe-service)\b'; then
+  if grep -Evq '^(#.*)?$|^(port|bind-dynamic|log-dhcp|quiet-dhcp|interface|enable-tftp|tftp-root|tftp-port-range|dhcp-match|dhcp-range|dhcp-option|dhcp-authoritative|dhcp-boot|dhcp-no-override|pxe-prompt|pxe-service)(=|$)' "$src"; then
     die "unexpected option in staged config"
   fi
-  if grep -Eq '^(conf-|dhcp-script|tftp-root=[^/])' "$src"; then die "forbidden option"; fi
-  local tmp; tmp="$(mktemp)"
-  cp "$src" "$tmp"
-  dnsmasq --test -C "$tmp" >/dev/null 2>&1 || { rm -f "$tmp"; die "dnsmasq rejected the configuration"; }
-  install -m 644 "$tmp" "$DNSMASQ_CONF"
-  rm -f "$tmp"
+  # TFTP has no login: never serve anything but the boot files.
+  [ -z "$(grep '^tftp-root' "$src" | grep -Fvx "tftp-root=$SRV_DIR/tftp")" ] || die "forbidden tftp-root"
+  dnsmasq --test -C "$src" >/dev/null 2>&1 || die "dnsmasq rejected the configuration"
+  install -m 644 "$src" "$DNSMASQ_CONF"
   systemctl restart dnsmasq
   systemctl is-active -q dnsmasq || die "dnsmasq did not start: $(journalctl -u dnsmasq -n 3 --no-pager -o cat 2>/dev/null | tr '\n' ' ')"
 }

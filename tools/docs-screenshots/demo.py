@@ -3,7 +3,7 @@ import os, sys, time, random, shutil
 from pathlib import Path
 root = Path(os.environ.get("DEMO_DIR", "/tmp/pxedemo")); shutil.rmtree(root, ignore_errors=True)
 os.environ.update({"PXE_DEV": "1", "PXE_DATA_DIR": str(root/"data"), "PXE_SRV_DIR": str(root/"srv"),
-    "PXE_LOG_DIR": str(root/"log"), "PXE_NGINX_LOG": str(root/"log/access.log"), "PXE_ETC_DIR": str(root/"etc")})
+    "PXE_LOG_DIR": str(root/"log"), "PXE_NGINX_LOG": str(root/"log/access.log")})
 (root/"log").mkdir(parents=True); (root/"log/access.log").write_text("")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from app import config, db, isos, auth, answers, live

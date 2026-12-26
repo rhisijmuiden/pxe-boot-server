@@ -11,6 +11,7 @@ or a reloaded page resumes at the last byte the server has.
 """
 from __future__ import annotations
 
+import asyncio
 import os
 import re
 import secrets
@@ -19,6 +20,7 @@ from pathlib import Path
 
 from . import config, db, isos
 
+WRITE_SIZE = 4 * 1024 * 1024
 NAME_RE = re.compile(r"^[\w .()+,@\-]+\.iso$", re.I)
 
 
@@ -75,13 +77,22 @@ async def write_chunk(uid: str, offset: int, stream) -> int:
         # The client is out of sync; it should ask for the current offset and continue there.
         raise ValueError(current)
     written = 0
+    buf = bytearray()
     with open(p, "ab") as f:
-        async for chunk in stream:
-            written += len(chunk)
-            if current + written > row["size"] or written > config.UPLOAD_CHUNK_MAX:
-                f.truncate(current)
-                raise OverflowError("too large")
-            f.write(chunk)
+        try:
+            async for chunk in stream:
+                written += len(chunk)
+                if current + written > row["size"] or written > config.UPLOAD_CHUNK_MAX:
+                    buf.clear()
+                    f.truncate(current)
+                    raise OverflowError("too large")
+                buf += chunk
+                if len(buf) >= WRITE_SIZE:
+                    # In a worker thread, so a slow disk does not hold up booting clients.
+                    data, buf = buf, bytearray()
+                    await asyncio.to_thread(f.write, data)
+        finally:
+            f.write(buf)  # also when the connection dropped: the client resumes from here
     received = current + written
     db.run("UPDATE uploads SET received=?, updated=? WHERE id=?", received, time.time(), uid)
     return received

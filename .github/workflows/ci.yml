@@ -17,7 +17,9 @@ jobs:
         with:
           python-version: "3.13"   # Debian 13 ships Python 3.13
       - name: Install
-        run: pip install -r requirements.txt pytest httpx
+        run: |
+          pip install --require-hashes -r requirements.txt
+          pip install pytest httpx
       - name: Translations are generated and complete
         run: |
           python3 tools/strings.py

@@ -8,7 +8,7 @@
 <link rel="icon" href="/static/img/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
 <link rel="stylesheet" href="/static/css/app.css?v={{ version }}">
-<script>
+<script nonce="{{ nonce }}">
   try { const th = localStorage.getItem("theme"); if (th) document.documentElement.dataset.theme = th; } catch (e) {}
 </script>
 </head>
@@ -88,11 +88,11 @@
 </div>
 <div id="modalRoot"></div>
 <div id="toastRoot"></div>
-<script>
+<script nonce="{{ nonce }}">
   window.PXE = {csrf: {{ csrf|tojson }}, lang: {{ lang|tojson }}, admin: {{ (user.role == 'admin')|tojson }},
                 channel: {{ channel|tojson }}, i18n: {{ js_i18n|safe }}};
 </script>
-<script src="/static/js/app.js?v={{ version }}"></script>
+<script nonce="{{ nonce }}" src="/static/js/app.js?v={{ version }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

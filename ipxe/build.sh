@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the iPXE loaders with the embedded script. Used by CI and by install.sh --build-ipxe.
+# Builds the iPXE loaders with the embedded script. Used by the "Build iPXE loaders" workflow.
 # Usage: ipxe/build.sh <output-dir> [ipxe-git-ref]
 set -euo pipefail
 OUT="$(realpath -m "${1:?output dir}")"

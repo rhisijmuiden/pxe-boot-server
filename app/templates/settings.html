@@ -29,4 +29,4 @@
   </div><div class="actions"><button class="btn btn-dark" type="submit">{{ t('save') }}</button></div></div>
 </form>
 {% endblock %}
-{% block scripts %}<script>PXEPage.settings();</script>{% endblock %}
+{% block scripts %}<script nonce="{{ nonce }}">PXEPage.settings();</script>{% endblock %}

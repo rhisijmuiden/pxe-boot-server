@@ -6,4 +6,4 @@
 <div class="panel" id="liveEmpty" hidden><div class="empty"><svg><use href="#i-pulse"/></svg><b>{{ t('nolive') }}</b><span class="small">{{ t('nolive_sub') }}</span></div></div>
 <div class="callout"><svg><use href="#i-info"/></svg><span>{{ t('live_note') }}</span></div>
 {% endblock %}
-{% block scripts %}<script>PXEPage.live();</script>{% endblock %}
+{% block scripts %}<script nonce="{{ nonce }}">PXEPage.live();</script>{% endblock %}

@@ -24,12 +24,21 @@ jobs:
       - name: Build tools
         run: sudo apt-get update -q && sudo apt-get install -y -q build-essential liblzma-dev mtools
       - name: Build
-        run: bash ipxe/build.sh ipxe/bin "${{ github.event.inputs.ref || 'master' }}"
+        env:
+          REF: ${{ github.event.inputs.ref || 'master' }}
+        run: bash ipxe/build.sh ipxe/bin "$REF"
       - name: Pull request
-        uses: peter-evans/create-pull-request@v6
-        with:
-          branch: ipxe-rebuild
-          commit-message: "iPXE loaders rebuilt"
-          title: "iPXE loaders rebuilt"
-          body: "Rebuilt by the Build iPXE loaders workflow."
-          add-paths: ipxe/bin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git add ipxe/bin
+          if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "iPXE loaders rebuilt"
+          git push --force origin HEAD:refs/heads/ipxe-rebuild
+          if [ -z "$(gh pr list --head ipxe-rebuild --state open --json number --jq '.[].number')" ]; then
+            gh pr create --base "$GITHUB_REF_NAME" --head ipxe-rebuild --title "iPXE loaders rebuilt" \
+              --body "Rebuilt by the Build iPXE loaders workflow."
+          fi
