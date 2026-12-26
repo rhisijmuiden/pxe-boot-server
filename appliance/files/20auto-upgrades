@@ -1,0 +1,3 @@
+// Debian fixes are installed automatically. Restarting for a new kernel is left to you.
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";

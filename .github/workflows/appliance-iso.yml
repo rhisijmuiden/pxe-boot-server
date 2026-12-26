@@ -1,0 +1,107 @@
+name: Appliance ISO
+
+# Builds the appliance ISO (Debian 13 + PXE Boot Server, ready to install on a machine or VM),
+# installs and starts it in QEMU, and publishes it on the GitHub release of the current version.
+# The newest one always has the same address:
+#   https://github.com/rhisijmuiden/pxe-boot-server/releases/latest/download/pxe-boot-server-appliance-amd64.iso
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["VERSION"]
+  pull_request:
+    paths: ["appliance/**", "lxc/build-template.sh", "bin/pxe-network", "install.sh", "deploy/**", ".github/workflows/appliance-iso.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: appliance-iso-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FILE: pxe-boot-server-appliance-amd64.iso
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: debian:trixie
+      options: --privileged
+    steps:
+      - name: Build tools
+        run: |
+          apt-get update -q
+          apt-get install -y -q --no-install-recommends mmdebstrap zstd git ca-certificates curl \
+            squashfs-tools xorriso mtools dosfstools grub-pc-bin grub-common
+      - uses: actions/checkout@v4
+      - name: Root filesystem
+        env:
+          PXE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash lxc/build-template.sh --channel main --out rootfs
+      - name: ISO
+        run: bash appliance/build-iso.sh --rootfs rootfs/pxe-boot-server-debian-13-amd64.tar.zst --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appliance-iso
+          path: dist/
+          retention-days: 7
+          compression-level: 0
+
+  # Install and use it like a person would, see appliance/test-iso.py.
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        firmware: [bios, uefi]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: appliance-iso
+          path: dist
+      - name: Tools
+        run: |
+          (cd dist && sha256sum -c "$FILE.sha256")
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils ovmf ipxe-qemu dnsmasq-base tcpdump
+          sudo pip install --break-system-packages -q pyte
+      - name: Install, start and boot a client (${{ matrix.firmware }})
+        run: sudo timeout 20m python3 appliance/test-iso.py "dist/$FILE" ${{ matrix.firmware }} shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-${{ matrix.firmware }}
+          path: |
+            shots/*.png
+            shots/*.log
+          retention-days: 7
+
+  release:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: appliance-iso
+          path: dist
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          VERSION="$(cat dist/VERSION)"
+          TAG="v$VERSION"
+          # The LXC template workflow makes the same release; either one may be first.
+          gh release view "$TAG" >/dev/null 2>&1 \
+            || gh release create "$TAG" --target "$GITHUB_SHA" --title "PXE Boot Server $VERSION" --generate-notes --latest \
+            || gh release view "$TAG" >/dev/null
+          gh release upload "$TAG" "dist/$FILE" "dist/$FILE.sha256" --clobber
+          echo "Published https://github.com/$GH_REPO/releases/latest/download/$FILE"
