@@ -29,6 +29,8 @@ The address always points to the newest release; the SHA-256 is in the `.sha256`
 
 ## 2. Install
 
+![Boot menu of the appliance ISO](appliance-iso.png)
+
 Choose **Install PXE Boot Server** in the boot menu (it starts by itself after 30 seconds). The
 installer, in English or Dutch, asks for:
 
