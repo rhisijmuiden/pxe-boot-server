@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import ipaddress
 import secrets
 import threading
 import time
@@ -52,27 +53,42 @@ def create_user(username: str, password: str, *, name: str = "", email: str = ""
                   username, name.strip(), email.strip(), hash_password(password), role, lang, time.time())
 
 
+def find_user(who: str):
+    """By username or email. The username wins: somebody else can enter it as their email address."""
+    who = who.strip().lower()
+    return db.q1("SELECT * FROM users WHERE username=? OR lower(email)=? ORDER BY username=? DESC, id LIMIT 1",
+                 who, who, who) if who else None
+
+
 def authenticate(username: str, password: str):
-    row = db.q1("SELECT * FROM users WHERE username=? OR (email<>'' AND lower(email)=?)",
-                username.strip().lower(), username.strip().lower())
-    if row and verify_password(password, row["password_hash"]):
+    row = find_user(username)
+    # Without an account the same work is done, so the response time does not show which names exist.
+    if verify_password(password, row["password_hash"] if row else "scrypt$32768$8$1$00$" + "00" * 32) and row:
         db.run("UPDATE users SET last_login=? WHERE id=?", time.time(), row["id"])
         return row
-    # constant-ish time when the user does not exist
-    verify_password(password, "scrypt$32768$8$1$00$00")
     return None
 
 
 class RateLimit:
-    """At most `limit` attempts per key in `window` seconds. In memory: the app runs as one process."""
+    """At most `limit` attempts per client address in `window` seconds. In memory: the app runs as one process."""
 
     def __init__(self, limit: int, window: float):
         self.limit, self.window = limit, window
         self._hits: dict[str, list[float]] = {}
         self._lock = threading.Lock()
 
-    def allow(self, key: str) -> bool:
-        """Count an attempt; False when the key is over the limit (that attempt is not counted)."""
+    @staticmethod
+    def _key(ip: str) -> str:
+        """An IPv6 client can pick any address in its /64, so that whole network counts as one."""
+        try:
+            address = ipaddress.ip_address(ip)
+        except ValueError:
+            return ip
+        return str(ipaddress.ip_network((ip, 64), strict=False)) if address.version == 6 else ip
+
+    def allow(self, ip: str) -> bool:
+        """Count an attempt; False when the address is over the limit (that attempt is not counted)."""
+        key = self._key(ip)
         now = time.monotonic()
         with self._lock:
             for k in [k for k, v in self._hits.items() if v[-1] <= now - self.window]:
@@ -83,9 +99,9 @@ class RateLimit:
             self._hits[key] = [*hits, now]
             return True
 
-    def reset(self, key: str) -> None:
+    def reset(self, ip: str) -> None:
         with self._lock:
-            self._hits.pop(key, None)
+            self._hits.pop(self._key(ip), None)
 
 
 LOGIN_LIMIT = RateLimit(10, 300)  # per client address

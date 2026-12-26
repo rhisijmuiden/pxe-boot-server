@@ -253,6 +253,75 @@ def test_upload_larger_than_announced_is_refused(monkeypatch):
     uploads.cancel(up["id"])
 
 
+def test_stalled_upload_cannot_write_after_a_newer_request_took_over(monkeypatch):
+    data = bytes(range(60))
+    up = uploads.create("stalled.iso", len(data), "", None)
+
+    async def scenario():
+        stalled = asyncio.Event()
+
+        async def dead_connection():
+            yield data[:20]
+            await stalled.wait()
+            raise ConnectionError("timeout")
+
+        old = asyncio.create_task(uploads.write_chunk(up["id"], 0, dead_connection()))
+        await asyncio.sleep(0.05)  # the old request now holds 20 bytes in memory
+        resume_at = uploads.part_path(up["id"]).stat().st_size
+        assert await uploads.write_chunk(up["id"], resume_at, _chunks(data[resume_at:40])) == 40
+        stalled.set()
+        with pytest.raises((ConnectionError, ValueError)):
+            await old
+        # A request that is still busy when the upload completes cannot touch the finished file.
+        stalled.clear()
+        late = asyncio.create_task(uploads.write_chunk(up["id"], 40, _chunks(data[40:])))
+        assert await late == 60
+        hanging = asyncio.create_task(uploads.write_chunk(up["id"], 60, dead_connection()))
+        with pytest.raises(OverflowError):
+            await hanging
+
+    asyncio.run(scenario())
+    assert uploads.part_path(up["id"]).read_bytes() == data
+    uploads.cancel(up["id"])
+    assert not uploads._writers
+
+
+def test_installer_posts_are_limited():
+    c = TestClient(app)
+    assert c.post("/answers/99999/-/x", content=b"[" * (1024 * 1024 + 1)).status_code == 413
+    assert c.post("/answers/99999/-/x", content=b"[" * 100000).status_code == 404
+
+
+def test_username_wins_over_somebody_elses_email():
+    auth.create_user("later", PW, role="admin")
+    db.run("UPDATE users SET email='later' WHERE username='oper'")
+    assert auth.authenticate("later", PW)["username"] == "later"
+    assert auth.authenticate("ROOT@example.org", PW)["username"] == "root"
+    assert auth.find_user("") is None
+
+
+def test_login_does_equal_work_for_unknown_names(monkeypatch):
+    calls = []
+    real = auth.verify_password
+    monkeypatch.setattr(auth, "verify_password", lambda *a: calls.append(1) or real(*a))
+    for name in ("root", "nobody-here"):
+        calls.clear()
+        assert auth.authenticate(name, "wrong") is None
+        assert len(calls) == 1
+
+
+def test_rate_limit_counts_an_ipv6_network_once():
+    limit = auth.RateLimit(1, 60)
+    assert limit.allow("2001:db8::1") and not limit.allow("2001:db8::2:3")
+    assert limit.allow("2001:db8:0:1::1") and limit.allow("10.0.0.1") and limit.allow("10.0.0.2")
+
+
+def test_file_in_a_text_field_is_ignored():
+    c = TestClient(app)
+    r = c.post("/login", data={"csrf": csrf(c)}, files={"username": ("x", b"x")}, follow_redirects=False)
+    assert r.status_code == 303
+
+
 def run_apply_dnsmasq(tmp_path, staged):
     """Run the real root helper against a private data dir, with dnsmasq and systemctl stubbed."""
     source = (Path(__file__).parents[1] / "bin" / "pxe-helper").read_text()

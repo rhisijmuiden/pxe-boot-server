@@ -184,6 +184,8 @@ def api_csrf(request: Request) -> None:
 
 async def form_csrf(request: Request) -> FormData:
     form = await request.form()
+    # Files are never expected in a form; as a text value they would only cause errors.
+    form = FormData([(k, v) for k, v in form.multi_items() if isinstance(v, str)])
     auth.check_csrf(request, form.get("csrf"))
     return form
 
@@ -219,12 +221,14 @@ async def admin_json(request: Request) -> dict:
     return await _json_body(request)
 
 
-async def posted_json(request: Request):
-    """The JSON an installer posts (no login), or None."""
-    try:
-        return await request.json() if request.method == "POST" else None
-    except ValueError:
-        return None
+async def posted_body(request: Request) -> bytes:
+    """What an installer posts. There is no login here, so the size is limited."""
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > 1024 * 1024:
+            raise HTTPException(413)
+    return bytes(body)
 
 
 # ================================================================= PXE client endpoints (no login)
@@ -342,14 +346,18 @@ def ipxe_winpe(request: Request, iso_id: int, name: str):
 
 
 @app.api_route("/answers/{aid}/{mac}/{name}", methods=["GET", "POST"])
-def answer_file(request: Request, aid: int, mac: str, name: str, body=Depends(posted_json)):
+def answer_file(request: Request, aid: int, mac: str, name: str, body: bytes = Depends(posted_body)):
     row = answers.get(aid)
     if row is None:
         raise HTTPException(404)
     ip = client_ip(request)
-    if isinstance(body, dict) and row["format"] == "proxmox":
+    if body and row["format"] == "proxmox":
         # The Proxmox auto-installer posts its hardware info; use it to find the MAC address.
-        nics = body.get("network_interfaces")
+        try:
+            info = json.loads(body)
+        except (ValueError, RecursionError):
+            info = None
+        nics = info.get("network_interfaces") if isinstance(info, dict) else None
         for nic in nics if isinstance(nics, list) else []:
             m = str(nic.get("mac") or "").lower() if isinstance(nic, dict) else ""
             if m and db.q1("SELECT 1 FROM machines WHERE mac=?", m):
@@ -490,8 +498,7 @@ def forgot_page(request: Request):
 
 @app.post("/forgot")
 def forgot_post(request: Request, form: FormData = Depends(form_csrf)):
-    who = form.get("email", "").strip().lower()
-    row = db.q1("SELECT * FROM users WHERE lower(email)=? OR username=?", who, who) if who else None
+    row = auth.find_user(form.get("email", ""))
     if row and row["email"] and mailer.configured() and auth.RESET_LIMIT.allow(client_ip(request)):
         tok = auth.create_reset_token(row["id"])
         link = f"{ipxe.base(own_ip(request))}/reset/{tok}"
