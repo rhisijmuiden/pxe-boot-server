@@ -358,3 +358,11 @@ def test_root_helper_accepts_only_generated_dnsmasq_options(tmp_path):
                  "dhcp-option-force=1", " tftp-root=/", "user=root", "log-facility=/etc/cron.d/x"):
         assert not run_apply_dnsmasq(tmp_path, GOOD_DNSMASQ + line + "\n"), line
     assert not run_apply_dnsmasq(tmp_path, Path("/etc/passwd"))
+
+
+def test_nginx_does_not_redirect_the_start_of_an_upload():
+    """For "location /x/ { proxy_pass }" nginx redirects /x to /x/, which turns a POST into a GET."""
+    conf = (Path(__file__).parents[1] / "deploy" / "nginx-pxe-boot-server.conf").read_text()
+    blocks = re.findall(r"location ([^{]+?) \{([^}]*)\}", conf)
+    assert len(blocks) >= 4
+    assert not [where for where, body in blocks if "proxy_pass" in body and re.fullmatch(r"/.+/", where)]
