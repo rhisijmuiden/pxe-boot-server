@@ -68,9 +68,14 @@ jobs:
           (cd dist && sha256sum -c "$FILE.sha256")
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils ovmf ipxe-qemu dnsmasq-base tcpdump
-          sudo pip install --break-system-packages -q pyte
+          sudo pip install --break-system-packages -q pyte==0.8.2
       - name: Install, start and boot a client (${{ matrix.firmware }})
         run: sudo timeout 20m python3 appliance/test-iso.py "dist/$FILE" ${{ matrix.firmware }} shots
+      - name: TEMP screenshots in the log
+        if: always()
+        run: |
+          sudo pip install --break-system-packages -q pillow
+          for f in shots/*.png; do sudo python3 -c "import sys;from PIL import Image;Image.open(sys.argv[1]).convert('RGB').quantize(48).save('/tmp/x.png',optimize=True)" "$f"; echo "SHOT $(basename "$f") $(base64 -w0 /tmp/x.png)"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

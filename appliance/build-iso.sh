@@ -67,7 +67,7 @@ apt_in install --no-install-recommends \
   firmware-realtek firmware-bnx2 firmware-bnx2x firmware-misc-nonfree intel-microcode amd64-microcode \
   grub-pc-bin grub-efi-amd64 grub-efi-amd64-signed shim-signed efibootmgr \
   whiptail fdisk dosfstools e2fsprogs squashfs-tools util-linux kbd \
-  systemd-timesyncd unattended-upgrades qemu-guest-agent
+  systemd-timesyncd unattended-upgrades needrestart qemu-guest-agent
 
 echo "==> Live initramfs (only used by the ISO)"
 apt_in install --no-install-recommends live-boot live-boot-initramfs-tools
@@ -90,6 +90,7 @@ install -m 644 "$HERE/files/wait-online.conf" "$ROOT/etc/systemd/system/systemd-
 apt_in install --no-install-recommends systemd-resolved
 install -m 644 "$HERE/files/resolved.conf" "$ROOT/etc/systemd/resolved.conf.d/pxe.conf"
 install -m 644 "$HERE/files/20auto-upgrades" "$ROOT/etc/apt/apt.conf.d/20auto-upgrades"
+install -D -m 644 "$HERE/files/needrestart.conf" "$ROOT/etc/needrestart/conf.d/pxe.conf"
 install -m 644 "$HERE/files/grub-default" "$ROOT/etc/default/grub"
 in_root systemctl enable -q systemd-networkd systemd-networkd-wait-online systemd-resolved systemd-timesyncd
 printf '127.0.0.1\tlocalhost\n127.0.1.1\tpxe-boot-server\n::1\tlocalhost ip6-localhost ip6-loopback\n' > "$ROOT/etc/hosts"

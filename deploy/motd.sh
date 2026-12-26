@@ -8,4 +8,7 @@ if [ -r /etc/pxe-boot-server/initial-admin ]; then
   echo "  Username: $(sed -n 's/^username=//p' /etc/pxe-boot-server/initial-admin)"
   echo "  Password: $(sed -n 's/^password=//p' /etc/pxe-boot-server/initial-admin)"
 fi
+if [ -e /run/reboot-required ]; then
+  echo "  Restart this server to finish installing updates."
+fi
 echo

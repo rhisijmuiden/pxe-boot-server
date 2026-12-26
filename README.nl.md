@@ -40,7 +40,17 @@ Een netwerkbootserver voor Debian 13 die werkt als Ventoy via het netwerk. Uploa
 
 ## Installeren
 
-Twee manieren: de installer op een kale **Debian 13 (trixie)** (hardware, VM of LXC-container), of de kant-en-klare **Proxmox LXC-template**.
+Drie manieren: de kant-en-klare **appliance-ISO** voor een machine of VM, de kant-en-klare **Proxmox LXC-template**, of de installer op een kale **Debian 13 (trixie)**.
+
+### Appliance-ISO
+
+Een complete Debian 13 met PXE Boot Server erop. Start een machine of VM op vanaf deze ISO, kies de schijf en het netwerk, en start opnieuw op:
+
+```
+https://github.com/rhisijmuiden/pxe-boot-server/releases/latest/download/pxe-boot-server-appliance-amd64.iso
+```
+
+Daarna staan het webadres, de gebruikersnaam en een gegenereerd wachtwoord op het scherm. BIOS en UEFI (ook met Secure Boot), zonder internet te installeren. Meer uitleg: [docs/appliance-iso.nl.md](docs/appliance-iso.nl.md).
 
 ### Proxmox LXC-template
 
@@ -78,7 +88,7 @@ curl -fsSL https://raw.githubusercontent.com/rhisijmuiden/pxe-boot-server/main/i
 Aan het eind zie je alleen wat je nodig hebt om in te loggen:
 
 ```
-PXE Boot Server 1.7.0 is ready
+PXE Boot Server 1.8.0 is ready
 
   URL:      http://192.168.1.20:80/
   Username: admin

@@ -264,6 +264,10 @@ def check_system(vm):
         "GRUB packages can be configured again": "dpkg-reconfigure -fnoninteractive grub-efi-amd64 && dpkg --audit",
         "update-grub": "update-grub",
         "network tool": "pxe-network show",
+        "Debian security updates are on": "systemctl is-enabled apt-daily.timer apt-daily-upgrade.timer unattended-upgrades"
+                                          " && apt-config dump | grep -i 'Origins-Pattern.*security'"
+                                          " && apt-config dump | grep 'Unattended-Upgrade \"1\"'",
+        "SSH for root needs a key": "sshd -T | grep -E '^permitrootlogin (without|prohibit)-password'",
     }
     if UEFI:
         checks["Secure Boot is on"] = "od -An -t u1 -j4 /sys/firmware/efi/efivars/SecureBoot-* | grep -w 1"
@@ -313,8 +317,8 @@ def main():
                  "-device", "usb-storage,drive=usb,bootindex=2,removable=on"]
         store = ["-drive", f"if=none,id=d0,file={disk},format=qcow2,cache=unsafe", "-device", "virtio-blk-pci,drive=d0,bootindex=1"]
     else:
-        media = ["-drive", f"if=none,id=cd,media=cdrom,readonly=on,file={ISO}", "-device", "ide-cd,drive=cd,bootindex=1"]
-        store = ["-drive", f"if=none,id=d0,file={disk},format=qcow2,cache=unsafe", "-device", "ide-hd,drive=d0,bootindex=2"]
+        media = ["-drive", f"if=none,id=cd,media=cdrom,readonly=on,file={ISO}", "-device", "ide-cd,bus=ide.1,drive=cd,bootindex=1"]
+        store = ["-drive", f"if=none,id=d0,file={disk},format=qcow2,cache=unsafe", "-device", "ide-hd,bus=ide.0,drive=d0,bootindex=2"]
     vm = Vm("server", [*firmware("server", True), "-m", "2048", "-smp", "2", *store, *media,
                        "-netdev", "tap,id=n0,ifname=tap-server,script=no,downscript=no",
                        "-device", "virtio-net-pci,netdev=n0,mac=52:54:00:77:00:01"])
