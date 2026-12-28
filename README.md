@@ -147,7 +147,7 @@ tail -f /var/log/pxe-boot-server/update.log
 
 ```bash
 python3 -m venv venv && . venv/bin/activate
-pip install -r requirements.txt pytest httpx
+pip install -r requirements.txt && pip install pytest httpx
 PXE_DEV=1 PXE_DATA_DIR=/tmp/pxedev/data PXE_SRV_DIR=/tmp/pxedev/srv PXE_LOG_DIR=/tmp/pxedev/log \
   uvicorn app.main:app --reload --port 8099
 python -m pytest -q tests

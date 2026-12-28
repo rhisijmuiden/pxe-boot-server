@@ -52,4 +52,4 @@
 </form>
 {% endif %}
 {% endblock %}
-{% block scripts %}<script>PXEPage.proxmox({{ configured|tojson }});</script>{% endblock %}
+{% block scripts %}<script nonce="{{ nonce }}">PXEPage.proxmox({{ configured|tojson }});</script>{% endblock %}

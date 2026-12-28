@@ -123,19 +123,17 @@ SERVICES = [
 
 
 def service_status() -> list[dict]:
-    res = []
-    for unit, key, ports in SERVICES:
-        state = "unknown"
-        if shutil.which("systemctl"):
-            try:
-                state = subprocess.run(["systemctl", "is-active", unit], capture_output=True, text=True,
-                                       timeout=5).stdout.strip() or "unknown"
-            except (OSError, subprocess.TimeoutExpired):
-                pass
-        elif config.DEV:
-            state = "active"
-        res.append({"unit": unit, "key": key, "ports": ports, "state": state})
-    return res
+    states: list[str] = []
+    if shutil.which("systemctl"):
+        try:  # one line per unit, in the order asked
+            states = subprocess.run(["systemctl", "is-active", *(s[0] for s in SERVICES)], capture_output=True,
+                                    text=True, timeout=5).stdout.split()
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    if len(states) != len(SERVICES):
+        states = ["active" if config.DEV else "unknown"] * len(SERVICES)
+    return [{"unit": unit, "key": key, "ports": ports, "state": state}
+            for (unit, key, ports), state in zip(SERVICES, states, strict=True)]
 
 
 def disk_usage() -> tuple[int, int]:

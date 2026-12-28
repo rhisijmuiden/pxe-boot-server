@@ -18,7 +18,7 @@ def _zip_bytes() -> bytes:
     return buf.getvalue()
 
 
-FILES = {"/a.iso": DATA, "/m.iso.zip": _zip_bytes()}
+FILES = {"/a.iso": DATA, "/cut.iso": DATA, "/m.iso.zip": _zip_bytes()}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -44,7 +44,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
         self.send_header("Content-Length", str(len(body) - start))
         self.end_headers()
-        self.wfile.write(body[start:])
+        # /cut.iso: the connection drops halfway through the first request.
+        self.wfile.write(body[start:] if start or self.path != "/cut.iso" else body[:len(body) // 2])
 
 
 @pytest.fixture(scope="module")
@@ -122,6 +123,17 @@ def test_download_resumes_partial_file(server):
     catalog.run_one(did)
     assert db.q1("SELECT status FROM downloads WHERE id=?", did)["status"] == "done"
     assert (config.ISO_DIR / "dl-resume.iso").read_bytes() == DATA
+
+
+@pytest.mark.parametrize("expected", ["", hashlib.sha256(DATA).hexdigest()])
+def test_download_resumes_after_dropped_connection(server, monkeypatch, expected):
+    monkeypatch.setattr(catalog.time, "sleep", lambda s: None)
+    name = f"dl-cut-{len(expected)}.iso"
+    did = _insert(server + "/cut.iso", name, "", expected)
+    catalog.run_one(did)
+    row = db.q1("SELECT * FROM downloads WHERE id=?", did)
+    assert row["status"] == "done", row["error"]
+    assert (config.ISO_DIR / name).read_bytes() == DATA
 
 
 def test_download_checksum_mismatch_removes_file(server):

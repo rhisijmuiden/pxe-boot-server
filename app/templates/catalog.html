@@ -28,4 +28,4 @@
 <div class="callout"><svg><use href="#i-info"/></svg><span>{{ t('cat_note') }}</span></div>
 <template id="folderOpts"><option value="">/</option>{% for f in folders %}<option value="{{ f }}">{{ f }}</option>{% endfor %}</template>
 {% endblock %}
-{% block scripts %}<script>PXEPage.catalog();</script>{% endblock %}
+{% block scripts %}<script nonce="{{ nonce }}">PXEPage.catalog();</script>{% endblock %}

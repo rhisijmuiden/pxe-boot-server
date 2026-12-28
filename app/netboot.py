@@ -42,8 +42,12 @@ def ensure_debian(codename: str) -> bool:
                 url = DEBIAN_URL.format(codename=codename, file=name)
                 tmp = d / (name + ".part")
                 with urllib.request.urlopen(url, timeout=60) as resp, open(tmp, "wb") as out:
+                    size = 0
                     while chunk := resp.read(1 << 20):
-                        out.write(chunk)
+                        size += out.write(chunk)
+                    # read() ends quietly when the connection drops, so compare with the announced size.
+                    if size != int(resp.headers.get("Content-Length") or size):
+                        raise OSError(f"{name}: connection closed early")
                 tmp.rename(d / name)
             log.info("Debian %s netboot files downloaded", codename)
             return True

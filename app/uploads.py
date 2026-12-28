@@ -11,14 +11,17 @@ or a reloaded page resumes at the last byte the server has.
 """
 from __future__ import annotations
 
+import asyncio
 import os
 import re
 import secrets
+import threading
 import time
 from pathlib import Path
 
 from . import config, db, isos
 
+WRITE_SIZE = 4 * 1024 * 1024
 NAME_RE = re.compile(r"^[\w .()+,@\-]+\.iso$", re.I)
 
 
@@ -65,32 +68,95 @@ def get(uid: str):
     return db.q1("SELECT * FROM uploads WHERE id=?", uid)
 
 
+class _Writer:
+    """The one request that may write to an upload. Every write checks, under the lock, that no newer
+    request took over: after a dropped connection the old request can still be alive for a minute."""
+
+    def __init__(self, path: Path):
+        path.touch()
+        self.lock = threading.Lock()
+        self.file = open(path, "r+b", buffering=0)
+        self.start = self.pos = self.file.seek(0, os.SEEK_END)
+
+    def write(self, data) -> None:
+        with self.lock:
+            if self.file.closed:
+                raise ValueError(self.pos)
+            view = memoryview(data)
+            while view:
+                n = self.file.write(view)
+                self.pos += n
+                view = view[n:]
+
+    def undo(self) -> None:
+        with self.lock:
+            if not self.file.closed:
+                self.file.truncate(self.start)
+                self.pos = self.start
+
+    def close(self) -> None:
+        with self.lock:
+            self.file.close()
+
+
+_writers: dict[str, _Writer] = {}
+_writers_lock = threading.Lock()
+
+
+def _take_over(uid: str) -> _Writer:
+    with _writers_lock:
+        if uid in _writers:
+            _writers[uid].close()
+        _writers[uid] = w = _Writer(part_path(uid))
+        return w
+
+
+def _release(uid: str, w: _Writer | None = None) -> None:
+    """Close a writer (without `w`: whichever is active); it can never write again."""
+    with _writers_lock:
+        current = _writers.get(uid)
+        if current is not None and w in (None, current):
+            del _writers[uid]
+            current.close()
+
+
 async def write_chunk(uid: str, offset: int, stream) -> int:
     row = get(uid)
     if row is None:
         raise KeyError(uid)
-    p = part_path(uid)
-    current = p.stat().st_size if p.exists() else 0
-    if offset != current:
-        # The client is out of sync; it should ask for the current offset and continue there.
-        raise ValueError(current)
-    written = 0
-    with open(p, "ab") as f:
-        async for chunk in stream:
-            written += len(chunk)
-            if current + written > row["size"] or written > config.UPLOAD_CHUNK_MAX:
-                f.truncate(current)
-                raise OverflowError("too large")
-            f.write(chunk)
-    received = current + written
-    db.run("UPDATE uploads SET received=?, updated=? WHERE id=?", received, time.time(), uid)
-    return received
+    w = await asyncio.to_thread(_take_over, uid)
+    try:
+        if offset != w.start:
+            # The client is out of sync; it should ask for the current offset and continue there.
+            raise ValueError(w.start)
+        written = 0
+        buf = bytearray()
+        try:
+            async for chunk in stream:
+                written += len(chunk)
+                if w.start + written > row["size"] or written > config.UPLOAD_CHUNK_MAX:
+                    buf.clear()
+                    w.undo()
+                    raise OverflowError("too large")
+                buf += chunk
+                if len(buf) >= WRITE_SIZE:
+                    # In a worker thread, so a slow disk does not hold up booting clients.
+                    data, buf = buf, bytearray()
+                    await asyncio.to_thread(w.write, data)
+        finally:
+            if buf:
+                w.write(buf)  # also when the connection dropped: the client resumes from here
+        db.run("UPDATE uploads SET received=?, updated=? WHERE id=?", w.pos, time.time(), uid)
+        return w.pos
+    finally:
+        _release(uid, w)
 
 
 def complete(uid: str) -> int:
     row = get(uid)
     if row is None:
         raise KeyError(uid)
+    _release(uid)
     p = part_path(uid)
     if p.stat().st_size != row["size"]:
         raise ValueError("incomplete")
@@ -108,6 +174,7 @@ def complete(uid: str) -> int:
 
 
 def cancel(uid: str) -> None:
+    _release(uid)
     try:
         part_path(uid).unlink()
     except FileNotFoundError:

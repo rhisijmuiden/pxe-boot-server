@@ -39,4 +39,4 @@
   </div>
 </div>
 {% endblock %}
-{% block scripts %}<script>PXEPage.dashboard();</script>{% endblock %}
+{% block scripts %}<script nonce="{{ nonce }}">PXEPage.dashboard();</script>{% endblock %}

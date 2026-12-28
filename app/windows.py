@@ -162,14 +162,12 @@ def _disk_xml(d: dict, platform: str) -> tuple[str, str]:
     return cfg, to
 
 
-def _commands(tag: str, item: str, cmds: list[str], extra: str = "") -> str:
+def _commands(tag: str, item: str, cmds: list[str]) -> str:
     if not cmds:
         return ""
-    rows = "".join(
-        f'        <{item} wcm:action="add"><Order>{n}</Order>{extra}'
-        f"<{'CommandLine' if item == 'SynchronousCommand' else 'Path'}>{escape(c)}"
-        f"</{'CommandLine' if item == 'SynchronousCommand' else 'Path'}></{item}>\n"
-        for n, c in enumerate(cmds, 1))
+    field = "CommandLine" if item == "SynchronousCommand" else "Path"
+    rows = "".join(f'        <{item} wcm:action="add"><Order>{n}</Order><{field}>{escape(c)}</{field}></{item}>\n'
+                   for n, c in enumerate(cmds, 1))
     return f"      <{tag}>\n{rows}      </{tag}>\n"
 
 
@@ -217,16 +215,8 @@ def render(d: dict, edition: dict | None, platform: str, callback: str, title: s
     # oobeSystem: local administrator, skip the questions
     pw_xml = (f"<Password><Value>{escape(pw)}</Value><PlainText>false</PlainText></Password>"
               if pw else "<Password><Value></Value><PlainText>true</PlainText></Password>")
-    first = []
-    for line in (d.get("post_command") or "").splitlines():
-        if line.strip():
-            first.append(f"cmd /c {line.strip()}")
-    first_xml = ""
-    if first:
-        rows = "".join(
-            f'        <SynchronousCommand wcm:action="add"><Order>{n}</Order>'
-            f"<CommandLine>{escape(c)}</CommandLine></SynchronousCommand>\n" for n, c in enumerate(first, 1))
-        first_xml = f"      <FirstLogonCommands>\n{rows}      </FirstLogonCommands>\n"
+    first_xml = _commands("FirstLogonCommands", "SynchronousCommand", [
+        f"cmd /c {line.strip()}" for line in (d.get("post_command") or "").splitlines() if line.strip()])
     oobe_shell = ("      <OOBE><HideEULAPage>true</HideEULAPage><HideOEMRegistrationScreen>true</HideOEMRegistrationScreen>"
                   "<HideOnlineAccountScreens>true</HideOnlineAccountScreens><HideWirelessSetupInOOBE>true"
                   "</HideWirelessSetupInOOBE><ProtectYourPC>3</ProtectYourPC><SkipMachineOOBE>false"

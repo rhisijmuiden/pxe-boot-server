@@ -90,4 +90,4 @@
 </form>
 {% endif %}
 {% endblock %}
-{% block scripts %}<script>PXEPage.answerWizard({{ (row is not none)|tojson }});</script>{% endblock %}
+{% block scripts %}<script nonce="{{ nonce }}">PXEPage.answerWizard({{ (row is not none)|tojson }});</script>{% endblock %}

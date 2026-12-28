@@ -98,4 +98,4 @@
   {% else %}<div class="empty"><svg><use href="#i-users"/></svg><b>{{ t('no_groups') }}</b><span class="small">{{ t('no_groups_sub') }}</span></div>{% endif %}
 </div>
 {% endblock %}
-{% block scripts %}<script>PXEPage.machines();</script>{% endblock %}
+{% block scripts %}<script nonce="{{ nonce }}">PXEPage.machines();</script>{% endblock %}

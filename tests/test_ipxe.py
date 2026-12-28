@@ -11,7 +11,7 @@ def test_entry_script_points_to_menu():
 
 
 def test_menu_lists_isos_and_folders(iso_row):
-    a = iso_row({"casper/vmlinuz": "", "casper/initrd": ""}, "Linux/ubuntu-24.04.iso")
+    iso_row({"casper/vmlinuz": "", "casper/initrd": ""}, "Linux/ubuntu-24.04.iso")
     b = iso_row({"memtest.bin": ""}, "tools.iso")
     s = ipxe.menu_script("10.0.0.5", CTX)
     assert s.startswith("#!ipxe")

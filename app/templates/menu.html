@@ -22,4 +22,4 @@
   </form></div>
 </div>
 {% endblock %}
-{% block scripts %}<script>PXEPage.menu();</script>{% endblock %}
+{% block scripts %}<script nonce="{{ nonce }}">PXEPage.menu();</script>{% endblock %}

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ipaddress
+import re
 
 from . import config, db, system
 
@@ -39,7 +40,7 @@ def render() -> str:
         lines.append(f"dhcp-range={start},{end},{lease}")
         if db.get_setting("dhcp_gateway"):
             lines.append(f"dhcp-option=option:router,{db.get_setting('dhcp_gateway')}")
-        dns = ",".join(x.strip() for x in (db.get_setting("dhcp_dns") or "").replace(" ", ",").split(",") if x.strip())
+        dns = ",".join(dns_list(db.get_setting("dhcp_dns")))
         if dns:
             lines.append(f"dhcp-option=option:dns-server,{dns}")
         lines += [
@@ -83,16 +84,26 @@ def uefi_boot_file() -> str:
     return loader
 
 
-def validate_full_range() -> str | None:
-    """Returns an error key when the full DHCP settings are unusable."""
-    if db.get_setting("dhcp_mode") != "full":
+DHCP_KEYS = ("dhcp_range_start", "dhcp_range_end", "dhcp_gateway", "dhcp_dns", "dhcp_lease")
+
+
+def dns_list(text: str) -> list[str]:
+    return [x for x in re.split(r"[\s,]+", text or "") if x]
+
+
+def validate_full_range(s: dict | None = None) -> str | None:
+    """Returns an error key when the full DHCP settings (default: the stored ones) are unusable."""
+    if s is None:
+        s = {k: db.get_setting(k) for k in ("dhcp_mode", *DHCP_KEYS)}
+    if s["dhcp_mode"] != "full":
         return None
     try:
-        a = ipaddress.IPv4Address(db.get_setting("dhcp_range_start"))
-        b = ipaddress.IPv4Address(db.get_setting("dhcp_range_end"))
+        a, b = ipaddress.IPv4Address(s["dhcp_range_start"]), ipaddress.IPv4Address(s["dhcp_range_end"])
+        for ip in [*([s["dhcp_gateway"]] if s["dhcp_gateway"] else []), *dns_list(s["dhcp_dns"])]:
+            ipaddress.IPv4Address(ip)
     except ValueError:
         return "err_range"
-    if a > b:
+    if a > b or not re.fullmatch(r"(\d{1,8}[smhdw]?|infinite)?", s["dhcp_lease"] or ""):
         return "err_range"
     return None
 

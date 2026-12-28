@@ -27,4 +27,4 @@
     </div></div></td></tr>{% endfor %}
 </tbody></table></div></div>
 {% endblock %}
-{% block scripts %}<script>PXEPage.users();</script>{% endblock %}
+{% block scripts %}<script nonce="{{ nonce }}">PXEPage.users();</script>{% endblock %}

@@ -143,16 +143,19 @@
     navLive();
   }
 
-  let liveTimer = null;
-  async function navLive() {
-    try {
+  // Run fn now and again ms after it finished. Tabs in the background ask the server nothing.
+  async function every(ms, fn) {
+    if (!document.hidden) { try { await fn(); } catch (e) { /* retry */ } }
+    setTimeout(() => every(ms, fn), ms);
+  }
+
+  function navLive() {
+    every(10000, async () => {
       const d = await api("GET", "/api/live");
       const n = d.clients.filter((c) => c.phase !== "done").length;
       const el = $("#liveCount");
       if (el) { el.textContent = n; el.hidden = n === 0; }
-    } catch (e) { /* ignore */ }
-    clearTimeout(liveTimer);
-    liveTimer = setTimeout(navLive, 10000);
+    });
   }
 
   /* ---------------------------------------------------------------- info & updates */
@@ -226,7 +229,7 @@
   }
 
   /* ---------------------------------------------------------------- live clients */
-  const PHASES = ["pxe", "ipxe", "menu", "loading", "installer", "done"];
+  const PHASES = ["ipxe", "menu", "loading", "installer", "done"];
   function phaseLabel(c) { return t("js_phase_" + c.phase); }
   function phasePill(c) {
     const cls = {loading: "warn", installer: "ok", done: "ok"}[c.phase] || "";
@@ -394,33 +397,25 @@
 
   Page.dashboard = function () {
     const body = $("#dashActive"), n = $("#dashActiveN");
-    async function tick() {
-      try {
-        const d = await api("GET", "/api/live");
-        const cs = d.clients;
-        n.textContent = cs.length;
-        body.innerHTML = cs.length ? cs.map((c) => `<tr><td style="width:24px"><span class="live-dot" style="display:inline-block"></span></td>
-          <td><b>${esc(c.hostname || c.mac || c.ip)}</b></td><td>${c.platform ? `<span class="chip yes">${esc(c.platform)}</span>` : ""}</td>
-          <td>${esc(c.iso_name || "–")}</td><td style="min-width:180px">${c.phase === "loading" && c.progress != null ? `<div class="prog"><div class="bar"><i style="width:${c.progress}%"></i></div></div>` : phasePill(c)}</td>
-          <td class="num">${c.phase === "loading" && c.progress != null ? c.progress.toFixed(0) + "%" : ""}</td></tr>`).join("")
-          : `<tr><td class="note">${esc(t("js_nolive"))}</td></tr>`;
-      } catch (e) { /* ignore */ }
-      setTimeout(tick, 2000);
-    }
-    tick();
+    every(2000, async () => {
+      const d = await api("GET", "/api/live");
+      const cs = d.clients;
+      n.textContent = cs.length;
+      body.innerHTML = cs.length ? cs.map((c) => `<tr><td style="width:24px"><span class="live-dot" style="display:inline-block"></span></td>
+        <td><b>${esc(c.hostname || c.mac || c.ip)}</b></td><td>${c.platform ? `<span class="chip yes">${esc(c.platform)}</span>` : ""}</td>
+        <td>${esc(c.iso_name || "–")}</td><td style="min-width:180px">${c.phase === "loading" && c.progress != null ? `<div class="prog"><div class="bar"><i style="width:${c.progress}%"></i></div></div>` : phasePill(c)}</td>
+        <td class="num">${c.phase === "loading" && c.progress != null ? c.progress.toFixed(0) + "%" : ""}</td></tr>`).join("")
+        : `<tr><td class="note">${esc(t("js_nolive"))}</td></tr>`;
+    });
   };
 
   Page.live = function () {
     const box = $("#clients"), empty = $("#liveEmpty");
-    async function tick() {
-      try {
-        const d = await api("GET", "/api/live");
-        box.innerHTML = d.clients.map(clientCard).join("");
-        empty.hidden = d.clients.length > 0;
-      } catch (e) { /* ignore */ }
-      setTimeout(tick, 1500);
-    }
-    tick();
+    every(1500, async () => {
+      const d = await api("GET", "/api/live");
+      box.innerHTML = d.clients.map(clientCard).join("");
+      empty.hidden = d.clients.length > 0;
+    });
   };
 
   Page.stats = function () {
@@ -430,27 +425,24 @@
     const drawDays = () => barChart(dayEl, days.map((d) => ({l: d.day, v: d.bytes})));
     drawDays();
     let last = null;
-    async function tick() {
-      try {
-        const d = await api("GET", "/api/live");
-        last = d;
-        const bw = d.bandwidth;
-        const now = bw.length ? bw[bw.length - 1] : {tx: 0, rx: 0};
-        $("#bwNow").innerHTML = `${fmtMbit(now.tx)} <small style="font-size:.9rem">Mbit/s</small>`;
-        $("#bwLink").textContent = t("js_of_link", {n: d.link_mbit});
-        const peak = bw.reduce((m, p) => Math.max(m, p.tx), 0);
-        $("#bwPeak").innerHTML = `${fmtMbit(peak)} <small style="font-size:.9rem">Mbit/s</small>`;
-        $("#sentToday").textContent = fmtBytes(d.sent_today);
-        $("#tasksN").textContent = d.tasks;
-        $("#tasksSub").textContent = t("js_tasks_sub", {i: d.counts.installer, l: d.counts.loading});
-        $("#tkMenu").textContent = d.counts.menu + d.counts.ipxe;
-        $("#tkLoad").textContent = d.counts.loading;
-        $("#tkInst").textContent = d.counts.installer;
-        $("#tkUp").textContent = d.uploads.length;
-        draw();
-      } catch (e) { /* ignore */ }
-      setTimeout(tick, 1000);
-    }
+    const tick = async () => {
+      const d = await api("GET", "/api/live");
+      last = d;
+      const bw = d.bandwidth;
+      const now = bw.length ? bw[bw.length - 1] : {tx: 0, rx: 0};
+      $("#bwNow").innerHTML = `${fmtMbit(now.tx)} <small style="font-size:.9rem">Mbit/s</small>`;
+      $("#bwLink").textContent = t("js_of_link", {n: d.link_mbit});
+      const peak = bw.reduce((m, p) => Math.max(m, p.tx), 0);
+      $("#bwPeak").innerHTML = `${fmtMbit(peak)} <small style="font-size:.9rem">Mbit/s</small>`;
+      $("#sentToday").textContent = fmtBytes(d.sent_today);
+      $("#tasksN").textContent = d.tasks;
+      $("#tasksSub").textContent = t("js_tasks_sub", {i: d.counts.installer, l: d.counts.loading});
+      $("#tkMenu").textContent = d.counts.menu + d.counts.ipxe;
+      $("#tkLoad").textContent = d.counts.loading;
+      $("#tkInst").textContent = d.counts.installer;
+      $("#tkUp").textContent = d.uploads.length;
+      draw();
+    };
     function draw() {
       if (!last) return;
       const bw = last.bandwidth;
@@ -458,7 +450,7 @@
         {height: 220, label: "bandwidth", xlabels: [t("js_minutes_ago", {n: Math.round(bw.length / 60) || 5}), t("js_now")]});
     }
     window.addEventListener("resize", () => { draw(); drawDays(); });
-    tick();
+    every(1000, tick);
   };
 
   Page.library = function () {
@@ -469,7 +461,6 @@
     ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
     ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
     drop.addEventListener("drop", (e) => Array.from(e.dataTransfer.files).filter((f) => /\.iso$/i.test(f.name)).forEach(up.add));
-    window.addEventListener("beforeunload", (e) => { if ($$(".up").some((x) => !/done/.test(x.textContent) && x.querySelector("[data-cancel]"))) { /* uploads resume after reload */ } });
 
     $("#rescan").addEventListener("click", async (e) => {
       e.target.disabled = true;
@@ -545,7 +536,11 @@
         <div class="bar"><i style="width:${d.status === "done" ? 100 : pc}%"></i></div></div>`;
     }
     const last = {};
+    let pollTimer = null, pollSeq = 0;
     async function poll() {
+      // Only one chain of polls, also when a click asks for an extra one.
+      clearTimeout(pollTimer);
+      const my = ++pollSeq;
       let busy = false;
       try {
         const r = await api("GET", "/api/downloads");
@@ -561,7 +556,7 @@
         panel.hidden = !r.downloads.length;
         list.innerHTML = r.downloads.map(dlRow).join("");
       } catch (e) { /* ignore */ }
-      setTimeout(poll, busy ? 1500 : 6000);
+      if (my === pollSeq) pollTimer = setTimeout(poll, busy ? 1500 : 6000);
     }
     list.addEventListener("click", async (e) => {
       const x = e.target.closest("[data-dl-x]"), rt = e.target.closest("[data-retry]");
@@ -1058,6 +1053,5 @@
   };
 
   window.PXEPage = Page;
-  window.PXEUtil = {api, toast, t, fmtBytes};
   shell();
 })();
