@@ -34,14 +34,14 @@ jobs:
           apt-get update -q
           apt-get install -y -q --no-install-recommends mmdebstrap zstd git ca-certificates curl \
             squashfs-tools xorriso mtools dosfstools grub-pc-bin grub-common
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Root filesystem
         env:
           PXE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
         run: bash lxc/build-template.sh --channel main --out rootfs
       - name: ISO
         run: bash appliance/build-iso.sh --rootfs rootfs/pxe-boot-server-debian-13-amd64.tar.zst --out dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: appliance-iso
           path: dist/
@@ -58,8 +58,8 @@ jobs:
       matrix:
         firmware: [bios, uefi]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: appliance-iso
           path: dist
@@ -71,7 +71,7 @@ jobs:
           sudo pip install --break-system-packages -q pyte==0.8.2
       - name: Install, start and boot a client (${{ matrix.firmware }})
         run: sudo timeout 20m python3 appliance/test-iso.py "dist/$FILE" ${{ matrix.firmware }} shots
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: test-${{ matrix.firmware }}
@@ -87,7 +87,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: appliance-iso
           path: dist

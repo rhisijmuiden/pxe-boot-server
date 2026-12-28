@@ -20,7 +20,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build tools
         run: sudo apt-get update -q && sudo apt-get install -y -q build-essential liblzma-dev mtools
       - name: Build
