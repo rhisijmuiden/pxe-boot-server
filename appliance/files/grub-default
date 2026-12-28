@@ -1,0 +1,6 @@
+GRUB_DEFAULT=0
+GRUB_TIMEOUT=3
+# Keep "Debian": the signed boot loader looks for its configuration in EFI/debian.
+GRUB_DISTRIBUTOR=Debian
+GRUB_CMDLINE_LINUX_DEFAULT="quiet"
+GRUB_CMDLINE_LINUX=""

@@ -1,0 +1,18 @@
+[Unit]
+Description=PXE Boot Server installer
+ConditionKernelCommandLine=boot=live
+After=basic.target
+
+[Service]
+ExecStart=/usr/local/lib/pxe-installer/pxe-installer
+# /dev/console is the screen, or the serial port with the serial boot entry.
+StandardInput=tty-force
+StandardOutput=tty
+# whiptail draws on stderr; the installation steps log to /run/pxe-installer.log.
+StandardError=tty
+TTYPath=/dev/console
+TTYReset=yes
+Environment=HOME=/root
+WorkingDirectory=/root
+Restart=always
+RestartSec=1

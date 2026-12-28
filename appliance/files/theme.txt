@@ -1,0 +1,27 @@
+# RHIS house style: the same picture as the network boot menu.
+desktop-image: "background.png"
+desktop-color: "#0A1120"
+title-text: ""
+terminal-font: "Unifont Regular 16"
++ boot_menu {
+  left = 364
+  top = 72
+  width = 600
+  height = 480
+  item_font = "Unifont Regular 16"
+  item_color = "#EEF1F7"
+  selected_item_color = "#14213D"
+  selected_item_pixmap_style = "select_*.png"
+  item_height = 28
+  item_spacing = 10
+  item_padding = 4
+}
++ label {
+  id = "__timeout__"
+  left = 364
+  top = 632
+  width = 600
+  text = "Starts automatically in %d seconds"
+  font = "Unifont Regular 16"
+  color = "#9CC3FF"
+}

@@ -1,0 +1,12 @@
+# Every wired network card gets its address from DHCP, unless pxe-network wrote a static address
+# for it (10-pxe-static.network). Kind=!* leaves VLAN interfaces to PXE Boot Server.
+[Match]
+Type=ether
+Kind=!*
+
+[Network]
+DHCP=yes
+
+[DHCPv4]
+# The same address after a reinstall on the same card.
+ClientIdentifier=mac

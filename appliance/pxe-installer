@@ -1,0 +1,298 @@
+#!/usr/bin/env bash
+# Installer of the PXE Boot Server appliance ISO. Asks for a disk, the network and a console
+# password, copies the ready-made system from the ISO to that disk and makes it bootable with
+# legacy BIOS and with UEFI (Secure Boot included). Nothing is written before the last question.
+set -uo pipefail
+export LANG=en_US.UTF-8 TERM="${TERM:-linux}"
+
+LIVE=/run/live/medium/live
+SQUASH="$LIVE/filesystem.squashfs"
+TARGET=/mnt/target
+LOG=/run/pxe-installer.log
+MIN_BYTES=$((8 * 1000 * 1000 * 1000))
+VERSION="$(cat /opt/pxe-boot-server/VERSION 2>/dev/null)"
+TITLE="PXE Boot Server $VERSION"
+if [ "${1:-}" != --steps ]; then
+  UI_LANG=en DISK="" NET=dhcp CARD="" ADDR="" GW="" DNS="" ROOT_PW=""
+fi
+export NEWT_COLORS='root=white,blue
+window=black,lightgray
+border=blue,lightgray
+shadow=black,black
+title=red,lightgray
+textbox=black,lightgray
+button=lightgray,blue
+actbutton=black,red
+compactbutton=black,lightgray
+listbox=black,lightgray
+actlistbox=black,cyan
+actsellistbox=black,red
+sellistbox=black,lightgray
+entry=black,white
+label=black,lightgray
+emptyscale=black,white
+fullscale=black,red
+roottext=cyan,blue'
+
+# t KEY: the text in the chosen language.
+t() {
+  case "$UI_LANG:$1" in
+    en:start) echo "This installs a complete PXE Boot Server on this machine. Everything is on this ISO; no internet needed." ;;
+    nl:start) echo "Dit installeert een complete PXE Boot Server op deze machine. Alles staat op deze ISO; internet is niet nodig." ;;
+    en:install) echo "Install" ;;            nl:install) echo "Installeren" ;;
+    en:shell) echo "Command line" ;;         nl:shell) echo "Opdrachtregel" ;;
+    en:reboot) echo "Restart" ;;             nl:reboot) echo "Opnieuw opstarten" ;;
+    en:poweroff) echo "Shut down" ;;         nl:poweroff) echo "Uitschakelen" ;;
+    en:ok) echo "OK" ;;                      nl:ok) echo "OK" ;;
+    en:cancel) echo "Back" ;;                nl:cancel) echo "Terug" ;;
+    en:yes) echo "Erase and install" ;;      nl:yes) echo "Wissen en installeren" ;;
+    en:no) echo "No, go back" ;;             nl:no) echo "Nee, terug" ;;
+    en:disk) echo "Which disk? Everything on it will be erased. Uploaded ISOs are stored on it too, so 100 GB or more is recommended." ;;
+    nl:disk) echo "Welke schijf? Alles erop wordt gewist. Ook de ISO's die je uploadt komen erop, dus 100 GB of meer is aan te raden." ;;
+    en:nodisk) echo "No usable disk found (at least 8 GB). Check the disk or the controller settings in the firmware." ;;
+    nl:nodisk) echo "Geen bruikbare schijf gevonden (minstens 8 GB). Controleer de schijf of de controllerinstellingen in de firmware." ;;
+    en:net) echo "How does this server get its IP address? With DHCP, make a reservation in your router. You can change this later with: pxe-network" ;;
+    nl:net) echo "Hoe krijgt deze server zijn IP-adres? Maak bij DHCP een reservering in je router. Later aanpassen kan met: pxe-network" ;;
+    en:dhcp) echo "Automatic (DHCP)" ;;      nl:dhcp) echo "Automatisch (DHCP)" ;;
+    en:static) echo "Static address" ;;      nl:static) echo "Vast adres" ;;
+    en:card) echo "Which network card?" ;;   nl:card) echo "Welke netwerkkaart?" ;;
+    en:link) echo "cable connected" ;;       nl:link) echo "kabel aangesloten" ;;
+    en:nolink) echo "no cable" ;;            nl:nolink) echo "geen kabel" ;;
+    en:nocard) echo "No network card found." ;; nl:nocard) echo "Geen netwerkkaart gevonden." ;;
+    en:addr) echo "IP address with prefix, like 192.168.1.20/24" ;;
+    nl:addr) echo "IP-adres met prefix, zoals 192.168.1.20/24" ;;
+    en:gw) echo "Gateway (may be empty)" ;;  nl:gw) echo "Gateway (mag leeg zijn)" ;;
+    en:dns) echo "DNS servers, separated by commas" ;; nl:dns) echo "DNS-servers, gescheiden door komma's" ;;
+    en:badnet) echo "These network settings are not valid:" ;; nl:badnet) echo "Deze netwerkinstellingen kloppen niet:" ;;
+    en:pw) echo "Password for root on the console, at least 8 characters. The web interface gets its own password, shown on this screen after the restart." ;;
+    nl:pw) echo "Wachtwoord voor root op de console, minstens 8 tekens. De webinterface krijgt een eigen wachtwoord, dat na de herstart op dit scherm staat." ;;
+    en:pw2) echo "The same password again" ;; nl:pw2) echo "Nogmaals hetzelfde wachtwoord" ;;
+    en:pwshort) echo "Use at least 8 characters." ;; nl:pwshort) echo "Gebruik minstens 8 tekens." ;;
+    en:pwdiff) echo "The passwords are not the same." ;; nl:pwdiff) echo "De wachtwoorden zijn niet gelijk." ;;
+    en:confirm) echo "ALL DATA ON THIS DISK WILL BE ERASED:" ;;
+    nl:confirm) echo "ALLE GEGEVENS OP DEZE SCHIJF WORDEN GEWIST:" ;;
+    en:check) echo "Checking the ISO" ;;     nl:check) echo "ISO controleren" ;;
+    en:part) echo "Partitioning the disk" ;; nl:part) echo "Schijf indelen" ;;
+    en:copy) echo "Copying the system" ;;    nl:copy) echo "Systeem kopieren" ;;
+    en:conf) echo "Applying the settings" ;; nl:conf) echo "Instellingen toepassen" ;;
+    en:boot) echo "Making the disk bootable" ;; nl:boot) echo "Schijf opstartbaar maken" ;;
+    en:finished) echo "PXE Boot Server is installed. Remove the ISO or USB stick and choose OK to restart. The screen then shows the web address, the username and the password." ;;
+    nl:finished) echo "PXE Boot Server is geinstalleerd. Verwijder de ISO of USB-stick en kies OK om opnieuw op te starten. Daarna staan het webadres, de gebruikersnaam en het wachtwoord op het scherm." ;;
+    en:failed) echo "The installation failed. Last messages:" ;;
+    nl:failed) echo "De installatie is mislukt. Laatste meldingen:" ;;
+    *) echo "$1" ;;
+  esac
+}
+
+ui() { whiptail --backtitle "$TITLE" --title "$TITLE" --ok-button "$(t ok)" --cancel-button "$(t cancel)" "$@" 3>&1 1>&2 2>&3; }
+msg() { ui --msgbox "$1" 12 70; }
+
+# ---------------------------------------------------------------- questions
+
+# The disk that holds the ISO (a USB stick) must not be offered.
+live_disk() {
+  local src; src="$(findmnt -rno SOURCE /run/live/medium 2>/dev/null)" || return 0
+  lsblk -srnpo NAME,TYPE "$src" 2>/dev/null | awk '$2=="disk"||$2=="rom"{print $1; exit}'
+}
+
+ask_disk() {
+  local live items=() NAME SIZE TYPE RO MODEL TRAN
+  udevadm settle -t 10 2>/dev/null
+  live="$(live_disk)"
+  while read -r line; do
+    # lsblk -P quotes and escapes the values; take them out by name instead of eval.
+    NAME="$(sed -n 's/.*\bNAME="\([^"]*\)".*/\1/p' <<<"$line")"
+    SIZE="$(sed -n 's/.*\bSIZE="\([^"]*\)".*/\1/p' <<<"$line")"
+    TYPE="$(sed -n 's/.*\bTYPE="\([^"]*\)".*/\1/p' <<<"$line")"
+    RO="$(sed -n 's/.*\bRO="\([^"]*\)".*/\1/p' <<<"$line")"
+    TRAN="$(sed -n 's/.*\bTRAN="\([^"]*\)".*/\1/p' <<<"$line")"
+    MODEL="$(sed -n 's/.*\bMODEL="\([^"]*\)".*/\1/p' <<<"$line")"
+    [ "$TYPE" = disk ] && [ "$RO" = 0 ] && [ "$NAME" != "$live" ] && [ "$SIZE" -ge "$MIN_BYTES" ] || continue
+    case "$NAME" in /dev/zram*|/dev/ram*|/dev/fd*|/dev/nbd*) continue ;; esac
+    items+=("$NAME" "$((SIZE / 1000000000)) GB  ${MODEL:-disk}${TRAN:+ ($TRAN)}")
+  done < <(lsblk -dbnpPo NAME,SIZE,TYPE,RO,TRAN,MODEL)
+  [ "${#items[@]}" -gt 0 ] || { msg "$(t nodisk)"; return 1; }
+  DISK="$(ui --menu "$(t disk)" 20 74 8 "${items[@]}")" && [ -b "$DISK" ]
+}
+
+ask_network() {
+  local d c state err items=()
+  NET="$(ui --menu "$(t net)" 15 74 2 dhcp "$(t dhcp)" static "$(t static)")" || return 1
+  [ "$NET" = static ] || return 0
+  for d in /sys/class/net/*; do
+    [ -e "$d/device" ] || continue
+    ip link set "$(basename "$d")" up 2>/dev/null
+  done
+  sleep 3
+  for d in /sys/class/net/*; do
+    [ -e "$d/device" ] || continue
+    c="$(basename "$d")"
+    if [ "$(cat "$d/carrier" 2>/dev/null)" = 1 ]; then state="$(t link)"; else state="$(t nolink)"; fi
+    items+=("$c" "$(cat "$d/address")  $state")
+  done
+  [ "${#items[@]}" -gt 0 ] || { msg "$(t nocard)"; return 1; }
+  CARD="$(ui --menu "$(t card)" 16 74 8 "${items[@]}")" || return 1
+  while :; do
+    ADDR="$(ui --inputbox "$(t addr)" 10 70 "$ADDR")" || return 1
+    GW="$(ui --inputbox "$(t gw)" 10 70 "$GW")" || return 1
+    DNS="$(ui --inputbox "$(t dns)" 10 70 "${DNS:-$GW}")" || return 1
+    # A trial run in a scratch directory: the same checks as on the real disk.
+    mkdir -p /run/pxe-net/etc/systemd/network
+    touch /run/pxe-net/etc/systemd/network/80-pxe-dhcp.network
+    err="$(/opt/pxe-boot-server/bin/pxe-network --root /run/pxe-net static "$CARD" "$ADDR" "$GW" "$DNS" 2>&1)" && return 0
+    msg "$(t badnet) $err"
+  done
+}
+
+ask_password() {
+  local a b
+  while :; do
+    a="$(ui --passwordbox "$(t pw)" 12 70)" || return 1
+    [ "${#a}" -ge 8 ] || { msg "$(t pwshort)"; continue; }
+    b="$(ui --passwordbox "$(t pw2)" 10 70)" || return 1
+    [ "$a" = "$b" ] || { msg "$(t pwdiff)"; continue; }
+    ROOT_PW="$a"
+    return 0
+  done
+}
+
+# ---------------------------------------------------------------- installing
+
+part() { case "$DISK" in *[0-9]) echo "${DISK}p$1" ;; *) echo "$DISK$1" ;; esac; }
+gauge() { printf 'XXX\n%s\n%s...\nXXX\n' "$1" "$(t "$2")"; }   # shown by whiptail --gauge
+
+release_target() {
+  swapoff -a 2>/dev/null
+  ! mountpoint -q "$TARGET" || umount -R "$TARGET" 2>/dev/null || umount -Rl "$TARGET"
+}
+
+serial_console() { grep -qw 'console=ttyS0,115200n8' /proc/cmdline; }
+
+# Runs as its own process ("pxe-installer --steps"): bash ignores "set -e" in functions whose
+# result is tested, and here every step must succeed.
+install_steps() {
+  set -e
+  local efi root p
+  gauge 1 check
+  ( cd "$LIVE" && sha256sum -c filesystem.squashfs.sha256 ) >&2
+
+  gauge 10 part
+  release_target
+  for p in $(lsblk -rnpo NAME,TYPE "$DISK" | awk '$2=="part"{print $1}'); do wipefs -aqf "$p" >&2 || true; done
+  wipefs -aqf "$DISK" >&2
+  sfdisk -q --wipe always --wipe-partitions always "$DISK" >&2 <<'PARTS'
+label: gpt
+size=1MiB, type=21686148-6449-6E6F-744E-656564454649, name="BIOS boot"
+size=512MiB, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, name="EFI system"
+type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name="PXE Boot Server"
+PARTS
+  udevadm settle -t 20 >&2 || true
+  efi="$(part 2)"; root="$(part 3)"
+  for _ in $(seq 1 20); do [ -b "$root" ] && [ -b "$efi" ] && break; sleep 0.5; done
+  mkfs.vfat -F 32 -n PXE-EFI "$efi" >&2
+  mkfs.ext4 -q -F -m 1 -L PXE-ROOT "$root" >&2
+  mkdir -p "$TARGET"
+  mount "$root" "$TARGET"
+
+  gauge 15 copy
+  # unsquashfs prints whole percentages; map them to 15-80 of the bar.
+  unsquashfs -f -percentage -d "$TARGET" "$SQUASH" \
+    | tr '\r' '\n' | awk '/^[0-9]+$/{print int(15 + $1 * 0.65); fflush()}'
+
+  gauge 82 conf
+  mkdir -p "$TARGET/boot/efi"
+  mount "$efi" "$TARGET/boot/efi"
+  fallocate -l 1G "$TARGET/swapfile"
+  chmod 600 "$TARGET/swapfile"
+  mkswap -q "$TARGET/swapfile" >&2
+  {
+    echo "UUID=$(blkid -s UUID -o value "$root") / ext4 errors=remount-ro 0 1"
+    echo "UUID=$(blkid -s UUID -o value "$efi") /boot/efi vfat umask=0077 0 1"
+    echo "/swapfile none swap sw 0 0"
+  } > "$TARGET/etc/fstab"
+  printf 'root:%s\n' "$ROOT_PW" | chroot "$TARGET" chpasswd >&2
+  if [ "$UI_LANG" = nl ]; then ln -sfn /usr/share/zoneinfo/Europe/Amsterdam "$TARGET/etc/localtime"; fi
+  if [ "$NET" = static ]; then
+    "$TARGET/opt/pxe-boot-server/bin/pxe-network" --root "$TARGET" static "$CARD" "$ADDR" "$GW" "$DNS" >&2
+  fi
+  rm -f "$TARGET/etc/systemd/system/pxe-installer.service" "$TARGET/etc/systemd/system/pxe-installer.target" \
+    "$TARGET/usr/local/lib/pxe-installer/pxe-installer"
+  rmdir "$TARGET/usr/local/lib/pxe-installer"
+  if serial_console; then
+    sed -i 's/^GRUB_CMDLINE_LINUX=.*/GRUB_CMDLINE_LINUX="console=tty0 console=ttyS0,115200n8"/' "$TARGET/etc/default/grub"
+    printf 'GRUB_TERMINAL="console serial"\nGRUB_SERIAL_COMMAND="serial --unit=0 --speed=115200"\n' >> "$TARGET/etc/default/grub"
+  fi
+
+  gauge 88 boot
+  mount --bind /dev "$TARGET/dev"
+  mount --bind /dev/pts "$TARGET/dev/pts"
+  mount -t proc proc "$TARGET/proc"
+  mount --rbind /sys "$TARGET/sys"
+  mount --make-rslave "$TARGET/sys"
+  mount --bind /run "$TARGET/run"
+  # Both loaders, whatever this machine started with: the disk also boots after a firmware change.
+  chroot "$TARGET" grub-install --target=i386-pc --recheck "$DISK" >&2
+  chroot "$TARGET" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=debian \
+    --force-extra-removable --no-nvram >&2
+  # A firmware boot entry is nice to have; the fallback path works without it.
+  if [ -d /sys/firmware/efi/efivars ]; then
+    chroot "$TARGET" efibootmgr -q -c -d "$DISK" -p 2 -L "PXE Boot Server" -l '\EFI\debian\shimx64.efi' >&2 || true
+  fi
+  gauge 95 boot
+  chroot "$TARGET" update-grub >&2
+  sync
+  release_target
+  gauge 100 boot
+}
+
+run_install() {
+  local rc
+  : > "$LOG"; chmod 600 "$LOG"
+  export UI_LANG DISK NET CARD ADDR GW DNS ROOT_PW
+  "$0" --steps 2>>"$LOG" | whiptail --backtitle "$TITLE" --title "$TITLE" --gauge "$(t check)..." 8 70 0
+  rc="${PIPESTATUS[0]}"
+  [ "$rc" = 0 ] && return 0
+  release_target
+  msg "$(t failed)
+
+$(tail -n 5 "$LOG" | cut -c1-200)
+
+$LOG"
+  return 1
+}
+
+install_flow() {
+  ask_disk && ask_network && ask_password || return 1
+  local net="DHCP"
+  [ "$NET" = static ] && net="$CARD  $ADDR"
+  ui --defaultno --yes-button "$(t yes)" --no-button "$(t no)" --yesno "$(t confirm)
+
+$DISK  $(lsblk -dno SIZE,MODEL "$DISK" | xargs)
+$(lsblk -rno NAME,SIZE,FSTYPE,LABEL "$DISK" | tail -n +2 | head -n 5 | sed 's/^/  /')
+
+IP: $net" 18 70 || return 1
+  run_install || return 1
+  ui --msgbox "$(t finished)" 12 70
+  systemctl reboot
+  sleep infinity
+}
+
+if [ "${1:-}" = --steps ]; then install_steps; exit; fi
+
+# The RHIS colours, on the machine's own screen only (a serial terminal keeps its colours).
+if [ "$TERM" = linux ]; then
+  printf '\e]P00E1626\e]P1FF6B57\e]P414213D\e]P69CC3FF\e]P7F6F7FB\e]PFFFFFFF'
+fi
+dmesg -n 1 2>/dev/null
+
+UI_LANG="$(ui --nocancel --menu "Language / Taal" 11 50 2 en English nl Nederlands)" || UI_LANG=en
+[ -n "$UI_LANG" ] || UI_LANG=en
+[ -s "$SQUASH" ] || msg "Not found: $SQUASH"
+while :; do
+  case "$(ui --nocancel --menu "$(t start)" 17 70 4 install "$(t install)" shell "$(t shell)" reboot "$(t reboot)" poweroff "$(t poweroff)")" in
+    install) install_flow ;;
+    shell) clear; echo "exit = $(t cancel)"; bash -l ;;
+    reboot) systemctl reboot; sleep infinity ;;
+    poweroff) systemctl poweroff; sleep infinity ;;
+  esac
+done

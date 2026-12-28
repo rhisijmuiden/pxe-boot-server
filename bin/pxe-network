@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Network settings of the PXE Boot Server appliance (systemd-networkd).
+#
+#   pxe-network                                        menu
+#   pxe-network show
+#   pxe-network dhcp                                   every card uses DHCP
+#   pxe-network static CARD ADDRESS/PREFIX [GATEWAY [DNS[,DNS]]]
+#
+# --root DIR writes to another system's disk without applying (used by the installer).
+set -euo pipefail
+export LC_ALL=C
+
+ROOT=""
+if [ "${1:-}" = --root ]; then ROOT="${2:?}"; shift 2; fi
+NETDIR="$ROOT/etc/systemd/network"
+FILE="$NETDIR/10-pxe-static.network"
+REPO="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+
+die() { echo "$*" >&2; exit 1; }
+is_ip() {
+  local o
+  [[ "$1" =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]] || return 1
+  for o in "${BASH_REMATCH[@]:1}"; do (( 10#$o <= 255 )) || return 1; done
+}
+is_cidr() {
+  [[ "$1" =~ ^([0-9.]+)/([0-9]{1,2})$ ]] || return 1
+  local ip="${BASH_REMATCH[1]}" len="${BASH_REMATCH[2]}"
+  is_ip "$ip" && (( 10#$len >= 8 && 10#$len <= 30 ))
+}
+cards() { local d; for d in /sys/class/net/*; do if [ -e "$d/device" ]; then basename "$d"; fi; done; }
+
+apply() {
+  [ -z "$ROOT" ] || return 0
+  networkctl reload
+  local c; for c in $(cards); do networkctl reconfigure "$c" || true; done
+  /usr/lib/systemd/systemd-networkd-wait-online --any --ipv4 --operational-state=routable --timeout=20 || true
+  # The proxy DHCP configuration contains the server's network.
+  if [ -f /var/lib/pxe-boot-server/app.db ]; then
+    (cd "$REPO" && sudo -u pxeboot env PYTHONDONTWRITEBYTECODE=1 "$REPO/venv/bin/python" -c 'from app import dnsmasq; dnsmasq.apply()') \
+      || echo "open Network & PXE in the web interface and click Apply" >&2
+  fi
+}
+
+set_dhcp() { rm -f "$FILE"; apply; }
+
+set_static() {
+  local card="${1:?card}" addr="${2:?address}" gw="${3:-}" dns="${4:-}" mac d
+  [[ "$card" =~ ^[A-Za-z0-9_.-]{1,15}$ && -r "/sys/class/net/$card/address" ]] || die "unknown network card: $card"
+  is_cidr "$addr" || die "the address must look like 192.168.1.20/24"
+  [ -z "$gw" ] || is_ip "$gw" || die "bad gateway: $gw"
+  for d in ${dns//,/ }; do is_ip "$d" || die "bad DNS server: $d"; done
+  mac="$(cat "/sys/class/net/$card/address")"
+  {
+    echo "# Written by pxe-network ($card)."
+    printf '[Match]\nMACAddress=%s\nType=ether\nKind=!*\n\n[Network]\nAddress=%s\n' "$mac" "$addr"
+    [ -z "$gw" ] || echo "Gateway=$gw"
+    for d in ${dns//,/ }; do echo "DNS=$d"; done
+  } > "$FILE.tmp"
+  chmod 644 "$FILE.tmp"
+  mv "$FILE.tmp" "$FILE"
+  apply
+}
+
+show() {
+  ip -br -4 addr show scope global
+  if [ -f "$FILE" ]; then sed -n '/^\[Network\]/,$p' "$FILE"; else echo "DHCP"; fi
+}
+
+ask() { whiptail --title "PXE Boot Server" "$@" 3>&1 1>&2 2>&3; }
+
+menu() {
+  local choice card addr gw dns c items=()
+  choice="$(ask --menu "Network" 12 60 2 dhcp "Automatic (DHCP)" static "Static address")" || exit 0
+  if [ "$choice" = dhcp ]; then set_dhcp; show; return; fi
+  for c in $(cards); do items+=("$c" "$(cat "/sys/class/net/$c/address")"); done
+  [ "${#items[@]}" -gt 0 ] || die "no network card found"
+  card="$(ask --menu "Network card" 16 60 8 "${items[@]}")" || exit 0
+  addr="$(ip -o -4 addr show dev "$card" scope global | awk 'NR==1{print $4}')"
+  gw="$(ip -o route show default dev "$card" | awk 'NR==1{print $3}')"
+  addr="$(ask --inputbox "IP address with prefix, like 192.168.1.20/24" 9 60 "$addr")" || exit 0
+  gw="$(ask --inputbox "Gateway (may be empty)" 9 60 "$gw")" || exit 0
+  dns="$(ask --inputbox "DNS servers, separated by commas" 9 60 "$gw")" || exit 0
+  set_static "$card" "$addr" "$gw" "$dns"
+  show
+}
+
+need_managed() {
+  [ "$(id -u)" = 0 ] || die "run as root"
+  [ -e "$NETDIR/80-pxe-dhcp.network" ] || die "the network of this system is not managed by pxe-network (appliance ISO only)"
+}
+
+cmd="${1:-menu}"
+[ $# -eq 0 ] || shift
+case "$cmd" in
+  show) show ;;
+  menu) need_managed; [ -z "$ROOT" ] || die "the menu works on the running system only"; menu ;;
+  dhcp) need_managed; set_dhcp ;;
+  static) need_managed; set_static "$@" ;;
+  -h|--help) sed -n '2,9p' "$0" ;;
+  *) die "usage: pxe-network [show | dhcp | static CARD ADDRESS/PREFIX [GATEWAY [DNS[,DNS]]]]" ;;
+esac

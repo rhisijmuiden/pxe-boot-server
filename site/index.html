@@ -48,7 +48,7 @@
 </header>
 
 <div class="hero" id="top">
-  <span class="eyebrow"><span class="dot"></span><b>v1.7.0</b> · Debian 13 · UEFI + Legacy BIOS</span>
+  <span class="eyebrow"><span class="dot"></span><b>v1.8.0</b> · Debian 13 · UEFI + Legacy BIOS</span>
   <h1>Boot any ISO <em>over the network</em></h1>
   <p class="lead">Like Ventoy, but for your whole network. Drop ISOs into a web interface, sort them into folders and boot them on any machine: Windows, Linux, Proxmox and every rescue tool you own. Unattended installs included.</p>
   <div class="cta">
@@ -143,15 +143,24 @@
 <section id="install">
   <div class="kicker">Install</div>
   <h2>Up and running in five minutes</h2>
-  <p class="sub">Pick one of two ways. Both end with a web address, a username and a generated password, and nothing else to configure on the command line.</p>
+  <p class="sub">Pick one of the ready-made images or the installer. They all end with a web address, a username and a generated password, and nothing else to configure on the command line.</p>
 
   <div class="tabs">
     <div role="tablist" aria-label="Install method">
-      <button role="tab" id="tab-lxc" aria-controls="p-lxc" aria-selected="true">Proxmox LXC template</button>
+      <button role="tab" id="tab-iso" aria-controls="p-iso" aria-selected="true">Appliance ISO</button>
+      <button role="tab" id="tab-lxc" aria-controls="p-lxc" aria-selected="false" tabindex="-1">Proxmox LXC template</button>
       <button role="tab" id="tab-oneliner" aria-controls="p-oneliner" aria-selected="false" tabindex="-1">Proxmox: one command</button>
       <button role="tab" id="tab-deb" aria-controls="p-deb" aria-selected="false" tabindex="-1">Debian 13 installer</button>
     </div>
-    <div role="tabpanel" id="p-lxc" aria-labelledby="tab-lxc">
+    <div role="tabpanel" id="p-iso" aria-labelledby="tab-iso">
+      <ol class="steps">
+        <li><b>Download the ISO</b>A complete Debian 13 with the server on it. Write it to a USB stick, or use <b>Download from URL</b> under <b>ISO Images</b> in Proxmox.
+<pre><code>https://github.com/rhisijmuiden/pxe-boot-server/releases/latest/download/pxe-boot-server-appliance-amd64.iso</code></pre></li>
+        <li><b>Boot a machine or VM from it</b>BIOS or UEFI, Secure Boot too. Choose the disk (it is erased), DHCP or a static address, and a console password. No internet needed.</li>
+        <li><b>Restart</b>The screen shows the web address, the username and a generated password. More: <a href="https://github.com/rhisijmuiden/pxe-boot-server/blob/main/docs/appliance-iso.md">docs/appliance-iso.md</a>.</li>
+      </ol>
+    </div>
+    <div role="tabpanel" id="p-lxc" aria-labelledby="tab-lxc" hidden>
       <ol class="steps">
         <li><b>Download the template</b>In Proxmox: storage <b>local</b> › <b>CT Templates</b> › <b>Download from URL</b>. Paste the address below, click <b>Query URL</b>, then <b>Download</b>.
 <pre><code>https://github.com/rhisijmuiden/pxe-boot-server/releases/latest/download/pxe-boot-server-debian-13-amd64.tar.zst</code></pre></li>
@@ -177,7 +186,7 @@ curl -fsSL https://raw.githubusercontent.com/rhisijmuiden/pxe-boot-server/main/i
     </div>
   </div>
   <p>At the end you see only what you need:</p>
-<pre><code>PXE Boot Server 1.7.0 is ready
+<pre><code>PXE Boot Server 1.8.0 is ready
 
   URL:      http://192.168.1.20:80/
   Username: admin
@@ -454,7 +463,7 @@ curl -fsSL https://raw.githubusercontent.com/rhisijmuiden/pxe-boot-server/main/i
 
 <section id="updates">
   <h2>Updates &amp; channels</h2>
-  <p><code>main</code> is the production channel; <code>test</code> gets changes first. Switch and update in <a href="#t-info">Info &amp; updates</a>. The update pulls the code, runs <code>deploy/post-update.sh</code> (migrations, new packages, config) and restarts the app. ISOs, settings and accounts stay. A new LXC template is published with every release.</p>
+  <p><code>main</code> is the production channel; <code>test</code> gets changes first. Switch and update in <a href="#t-info">Info &amp; updates</a>. The update pulls the code, runs <code>deploy/post-update.sh</code> (migrations, new packages, config) and restarts the app. ISOs, settings and accounts stay. A new appliance ISO and LXC template are published with every release.</p>
 </section>
 
 <section id="cli">

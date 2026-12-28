@@ -1,0 +1,7 @@
+[Unit]
+Description=PXE Boot Server installer
+# Started by the ISO's boot menu (systemd.unit=). None of the server's services run here.
+Requires=basic.target
+Wants=pxe-installer.service
+After=basic.target
+AllowIsolate=yes

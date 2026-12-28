@@ -44,7 +44,7 @@
 </header>
 
 <div class="hero" id="top">
-  <span class="eyebrow"><span class="dot"></span><b>v1.7.0</b> · Debian 13 · UEFI + Legacy BIOS</span>
+  <span class="eyebrow"><span class="dot"></span><b>v1.8.0</b> · Debian 13 · UEFI + Legacy BIOS</span>
   <h1>Boot elke ISO <em>via het netwerk</em></h1>
   <p class="lead">Zoals Ventoy, maar voor je hele netwerk. Zet ISO's in een webinterface, sorteer ze in mappen en boot ze op elke machine: Windows, Linux, Proxmox en al je rescue-tools. Inclusief onbeheerde installaties.</p>
   <div class="cta">
@@ -143,11 +143,20 @@
 
   <div class="tabs">
     <div role="tablist" aria-label="Installatiemethode">
-      <button role="tab" id="tab-lxc" aria-controls="p-lxc" aria-selected="true">Proxmox LXC-template</button>
+      <button role="tab" id="tab-iso" aria-controls="p-iso" aria-selected="true">Appliance-ISO</button>
+      <button role="tab" id="tab-lxc" aria-controls="p-lxc" aria-selected="false" tabindex="-1">Proxmox LXC-template</button>
       <button role="tab" id="tab-oneliner" aria-controls="p-oneliner" aria-selected="false" tabindex="-1">Proxmox: één commando</button>
       <button role="tab" id="tab-deb" aria-controls="p-deb" aria-selected="false" tabindex="-1">Installer op Debian 13</button>
     </div>
-    <div role="tabpanel" id="p-lxc" aria-labelledby="tab-lxc">
+    <div role="tabpanel" id="p-iso" aria-labelledby="tab-iso">
+      <ol class="steps">
+        <li><b>Download de ISO</b>Een complete Debian 13 met de server erop. Zet hem op een USB-stick, of gebruik in Proxmox <b>Download from URL</b> onder <b>ISO Images</b>.
+<pre><code>https://github.com/rhisijmuiden/pxe-boot-server/releases/latest/download/pxe-boot-server-appliance-amd64.iso</code></pre></li>
+        <li><b>Start een machine of VM ervan op</b>BIOS of UEFI, ook met Secure Boot. Kies de schijf (die wordt gewist), DHCP of een vast adres, en een consolewachtwoord. Internet is niet nodig.</li>
+        <li><b>Start opnieuw op</b>Het scherm toont het webadres, de gebruikersnaam en een gegenereerd wachtwoord. Meer: <a href="https://github.com/rhisijmuiden/pxe-boot-server/blob/main/docs/appliance-iso.nl.md">docs/appliance-iso.nl.md</a>.</li>
+      </ol>
+    </div>
+    <div role="tabpanel" id="p-lxc" aria-labelledby="tab-lxc" hidden>
       <ol class="steps">
         <li><b>Download de template</b>In Proxmox: storage <b>local</b> › <b>CT Templates</b> › <b>Download from URL</b>. Plak het adres hieronder, klik <b>Query URL</b> en daarna <b>Download</b>.
 <pre><code>https://github.com/rhisijmuiden/pxe-boot-server/releases/latest/download/pxe-boot-server-debian-13-amd64.tar.zst</code></pre></li>
@@ -173,7 +182,7 @@ curl -fsSL https://raw.githubusercontent.com/rhisijmuiden/pxe-boot-server/main/i
     </div>
   </div>
   <p>Aan het eind zie je alleen wat je nodig hebt:</p>
-<pre><code>PXE Boot Server 1.7.0 is ready
+<pre><code>PXE Boot Server 1.8.0 is ready
 
   URL:      http://192.168.1.20:80/
   Username: admin
@@ -450,7 +459,7 @@ curl -fsSL https://raw.githubusercontent.com/rhisijmuiden/pxe-boot-server/main/i
 
 <section id="updates">
   <h2>Updates &amp; kanalen</h2>
-  <p><code>main</code> is het productiekanaal; <code>test</code> krijgt wijzigingen eerder. Wisselen en bijwerken doe je in <a href="#t-info">Info &amp; updates</a>. De update haalt de code op, draait <code>deploy/post-update.sh</code> (migraties, nieuwe pakketten, configuratie) en herstart de app. ISO's, instellingen en accounts blijven staan. Bij elke release verschijnt ook een nieuwe LXC-template.</p>
+  <p><code>main</code> is het productiekanaal; <code>test</code> krijgt wijzigingen eerder. Wisselen en bijwerken doe je in <a href="#t-info">Info &amp; updates</a>. De update haalt de code op, draait <code>deploy/post-update.sh</code> (migraties, nieuwe pakketten, configuratie) en herstart de app. ISO's, instellingen en accounts blijven staan. Bij elke release verschijnen ook een nieuwe appliance-ISO en LXC-template.</p>
 </section>
 
 <section id="cli">
