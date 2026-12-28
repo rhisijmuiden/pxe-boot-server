@@ -278,6 +278,20 @@ def add_file(relpath: str) -> int:
     return iso_id
 
 
+def remove_derived(answer_id: int) -> None:
+    """Delete the files built for an answer profile (the Proxmox ISO is as large as the original)."""
+    for p in config.DERIVED_DIR.glob(f"answer-{int(answer_id)}.*"):
+        p.unlink(missing_ok=True)
+
+
+def _forget(iso_id: int) -> None:
+    """Remove an ISO from the database; its answer profiles go with it, so their files must too."""
+    aids = [r["id"] for r in db.q("SELECT id FROM answers WHERE iso_id=?", iso_id)]
+    db.run("DELETE FROM isos WHERE id=?", iso_id)
+    for aid in aids:
+        remove_derived(aid)
+
+
 def scan() -> dict:
     """Synchronise the database with the files on disk."""
     with _lock:
@@ -299,7 +313,7 @@ def scan() -> dict:
         for rel, row in known.items():
             if rel not in found:
                 umount(row["id"])
-                db.run("DELETE FROM isos WHERE id=?", row["id"])
+                _forget(row["id"])
                 removed += 1
         todo = []
         for rel, st in found.items():
@@ -328,11 +342,8 @@ def delete(iso_id: int) -> None:
     if row is None:
         return
     umount(iso_id)
-    try:
-        (config.ISO_DIR / row["relpath"]).unlink()
-    except FileNotFoundError:
-        pass
-    db.run("DELETE FROM isos WHERE id=?", iso_id)
+    (config.ISO_DIR / row["relpath"]).unlink(missing_ok=True)
+    _forget(iso_id)
 
 
 def move(iso_id: int, folder: str) -> None:

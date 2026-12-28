@@ -1,19 +1,21 @@
 """PXE Boot Server web application."""
 from __future__ import annotations
 
+import ipaddress
 import json
-from contextlib import asynccontextmanager
 import logging
 import re
 import secrets
+import sqlite3
 import time
-from pathlib import Path
-from urllib.parse import quote
+from contextlib import asynccontextmanager
+from urllib.parse import quote, unquote, urlparse
 
-from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.datastructures import FormData
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import answers, auth, catalog, config, db, dnsmasq, i18n, ipxe, isos, live, logs, mailer, proxmox, rules, system, uploads, windows
@@ -43,12 +45,36 @@ async def _lifespan(_app):
     isos.scan_async()
     live.start()
     catalog.start()
+    answers.resume_builds()
     yield
 
 
 app = FastAPI(title="PXE Boot Server", docs_url=None, redoc_url=None, openapi_url=None, lifespan=_lifespan)
 app.add_middleware(SessionMiddleware, secret_key=_secret(), session_cookie="pxe_session", same_site="lax",
                    max_age=14 * 86400, https_only=False)
+
+
+class SecurityHeaders:
+    """Plain ASGI, so uploads and downloads stream through untouched."""
+
+    HEADERS = [(b"x-content-type-options", b"nosniff"), (b"x-frame-options", b"DENY"),
+               (b"referrer-policy", b"same-origin")]
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                message = {**message, "headers": [*message.get("headers", []), *self.HEADERS]}
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers if scope["type"] == "http" else send)
+
+
+app.add_middleware(SecurityHeaders)
+
+
 app.mount("/static", StaticFiles(directory=config.APP_DIR / "static"), name="static")
 if config.DEV:
     # nginx serves these in production
@@ -86,6 +112,15 @@ templates.env.globals["LANGS"] = i18n.LANGS
 
 # ---------------------------------------------------------------- helpers
 
+def as_int(value, default: int = 0) -> int:
+    """A number from a form, query or JSON field; anything else (or out of range) gives the default."""
+    try:
+        n = int(value or default)
+    except (TypeError, ValueError):
+        return default
+    return n if abs(n) < 2 ** 62 else default
+
+
 def client_ip(request: Request) -> str:
     return request.headers.get("x-real-ip") or (request.client.host if request.client else "")
 
@@ -98,8 +133,10 @@ def render(request: Request, name: str, ctx: dict | None = None, status: int = 2
     user = auth.current_user(request)
     lang = i18n.pick(request, user)
     flashes = request.session.pop("flash", [])
+    nonce = secrets.token_urlsafe(16)
     data = {
         "request": request,
+        "nonce": nonce,
         "user": user,
         "lang": lang,
         "t": lambda key, **kw: i18n.translate(lang, key, **kw),
@@ -115,7 +152,11 @@ def render(request: Request, name: str, ctx: dict | None = None, status: int = 2
         "update_badge": request.session.get("update_available", False),
     }
     data.update(ctx or {})
-    return templates.TemplateResponse(request, name, data, status_code=status)
+    resp = templates.TemplateResponse(request, name, data, status_code=status)
+    resp.headers["Content-Security-Policy"] = (
+        f"default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+    return resp
 
 
 @app.exception_handler(auth.LoginRequired)
@@ -132,16 +173,62 @@ async def _onboarding_required(request: Request, exc: auth.OnboardingRequired):
     return RedirectResponse("/welcome", status_code=303)
 
 
-async def form_csrf(request: Request) -> dict:
-    form = await request.form()
-    auth.check_csrf(request, form.get("csrf"))
-    return dict(form)
-
-
 def api_csrf(request: Request) -> None:
     auth.check_csrf(request, request.headers.get("x-csrf-token"))
 
 
+# Dependencies that read the request body. Only this part runs on the event loop; the handlers that
+# use them are plain functions, which FastAPI runs in worker threads. That matters: password hashing,
+# the root helper, SMTP, Proxmox and catalog calls take from 0.1 second to minutes, and on the event
+# loop they would hold up every client that is booting.
+
+async def form_csrf(request: Request) -> FormData:
+    form = await request.form()
+    # Files are never expected in a form; as a text value they would only cause errors.
+    form = FormData([(k, v) for k, v in form.multi_items() if isinstance(v, str)])
+    auth.check_csrf(request, form.get("csrf"))
+    return form
+
+
+async def user_form(request: Request) -> FormData:
+    auth.require_user(request)
+    return await form_csrf(request)
+
+
+async def admin_form(request: Request) -> FormData:
+    auth.require_admin(request)
+    return await form_csrf(request)
+
+
+async def _json_body(request: Request) -> dict:
+    api_csrf(request)
+    try:
+        data = await request.json()
+    except ValueError as exc:
+        raise HTTPException(400, "json") from exc
+    if not isinstance(data, dict):
+        raise HTTPException(400, "json")
+    return data
+
+
+async def user_json(request: Request) -> dict:
+    auth.require_user(request)
+    return await _json_body(request)
+
+
+async def admin_json(request: Request) -> dict:
+    auth.require_admin(request)
+    return await _json_body(request)
+
+
+async def posted_body(request: Request) -> bytes:
+    """What an installer posts. There is no login here, so the size is limited."""
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > 1024 * 1024:
+            raise HTTPException(413)
+    return bytes(body)
 
 
 # ================================================================= PXE client endpoints (no login)
@@ -167,6 +254,14 @@ def host_ip(request: Request) -> str:
     if re.fullmatch(r"\d+\.\d+\.\d+\.\d+", host):
         return host
     return system.server_ip()
+
+
+def own_ip(request: Request) -> str:
+    """Like host_ip(), but only addresses that are really ours: for links that leave the server by
+    mail, where a forged Host header would send the reset token to somebody else."""
+    ip = host_ip(request)
+    ours = {a.split("/")[0] for itf in system.interfaces() for a in itf["addrs"]}
+    return ip if ip in ours else system.server_ip()
 
 
 @app.get("/ipxe/boot.ipxe")
@@ -251,22 +346,23 @@ def ipxe_winpe(request: Request, iso_id: int, name: str):
 
 
 @app.api_route("/answers/{aid}/{mac}/{name}", methods=["GET", "POST"])
-async def answer_file(request: Request, aid: int, mac: str, name: str):
+def answer_file(request: Request, aid: int, mac: str, name: str, body: bytes = Depends(posted_body)):
     row = answers.get(aid)
     if row is None:
         raise HTTPException(404)
     ip = client_ip(request)
-    if request.method == "POST" and row["format"] == "proxmox":
+    if body and row["format"] == "proxmox":
         # The Proxmox auto-installer posts its hardware info; use it to find the MAC address.
         try:
-            body = await request.json()
-            for nic in (body.get("network_interfaces") or []):
-                m = (nic.get("mac") or "").lower()
-                if db.q1("SELECT 1 FROM machines WHERE mac=?", m):
-                    mac = m
-                    break
-        except (ValueError, AttributeError):
-            pass
+            info = json.loads(body)
+        except (ValueError, RecursionError):
+            info = None
+        nics = info.get("network_interfaces") if isinstance(info, dict) else None
+        for nic in nics if isinstance(nics, list) else []:
+            m = str(nic.get("mac") or "").lower() if isinstance(nic, dict) else ""
+            if m and db.q1("SELECT 1 FROM machines WHERE mac=?", m):
+                mac = m
+                break
     files = answers.render(row, ipxe.base(host_ip(request)), mac.replace("-", ":") if mac != "-" else "")
     if name not in files:
         raise HTTPException(404)
@@ -299,8 +395,7 @@ def setup_page(request: Request):
 
 
 @app.post("/setup")
-async def setup_post(request: Request):
-    form = await form_csrf(request)
+def setup_post(request: Request, form: FormData = Depends(form_csrf)):
     if auth.user_count() > 0:
         return RedirectResponse("/login", status_code=303)
     if len(form.get("password", "")) < 8 or form.get("password") != form.get("password2"):
@@ -311,7 +406,7 @@ async def setup_post(request: Request):
     db.set_setting("default_lang", form.get("lang", "en") if form.get("lang") in i18n.LANGS else "en")
     if form.get("server_name"):
         db.set_setting("server_name", form["server_name"].strip()[:64])
-    request.session["uid"] = uid
+    auth.sign_in(request, uid)
     return RedirectResponse("/network?welcome=1", status_code=303)
 
 
@@ -327,10 +422,8 @@ def welcome_page(request: Request):
 
 
 @app.post("/welcome")
-async def welcome_post(request: Request):
+def welcome_post(request: Request, form: FormData = Depends(admin_form)):
     user = auth.require_admin(request)
-    form = await request.form()
-    auth.check_csrf(request, form.get("csrf"))
     if not db.get_setting("onboarding"):
         return RedirectResponse("/", status_code=303)
     pw = form.get("password", "")
@@ -346,6 +439,7 @@ async def welcome_post(request: Request):
     db.run("UPDATE users SET username=?, name=?, email=?, lang=?, password_hash=? WHERE id=?", username,
            str(form.get("name", "")).strip()[:80], str(form.get("email", "")).strip()[:120], lang,
            auth.hash_password(pw), user["id"])
+    auth.sign_in(request, user["id"])
     db.set_setting("default_lang", lang)
     if str(form.get("server_name", "")).strip():
         db.set_setting("server_name", str(form["server_name"]).strip()[:64])
@@ -375,22 +469,24 @@ def login_page(request: Request):
 
 
 @app.post("/login")
-async def login_post(request: Request):
-    form = await form_csrf(request)
+def login_post(request: Request, form: FormData = Depends(form_csrf)):
+    ip = client_ip(request)
+    if not auth.LOGIN_LIMIT.allow(ip):
+        flash(request, "err_login_limit", "error")
+        return RedirectResponse("/login", status_code=303)
     user = auth.authenticate(form.get("username", ""), form.get("password", ""))
     if user is None:
-        time.sleep(0.5)
         flash(request, "err_login", "error")
         return RedirectResponse("/login", status_code=303)
+    auth.LOGIN_LIMIT.reset(ip)
     request.session.clear()
-    request.session["uid"] = user["id"]
+    auth.sign_in(request, user["id"])
     nxt = form.get("next") or "/"
     return RedirectResponse(nxt if nxt.startswith("/") and not nxt.startswith("//") else "/", status_code=303)
 
 
 @app.post("/logout")
-async def logout(request: Request):
-    await form_csrf(request)
+def logout(request: Request, form: FormData = Depends(form_csrf)):
     request.session.clear()
     return RedirectResponse("/login", status_code=303)
 
@@ -401,23 +497,20 @@ def forgot_page(request: Request):
 
 
 @app.post("/forgot")
-async def forgot_post(request: Request):
-    form = await form_csrf(request)
-    who = form.get("email", "").strip().lower()
-    row = db.q1("SELECT * FROM users WHERE lower(email)=? OR username=?", who, who) if who else None
-    if row and row["email"] and mailer.configured():
+def forgot_post(request: Request, form: FormData = Depends(form_csrf)):
+    row = auth.find_user(form.get("email", ""))
+    if row and row["email"] and mailer.configured() and auth.RESET_LIMIT.allow(client_ip(request)):
         tok = auth.create_reset_token(row["id"])
-        link = f"{request.url.scheme}://{request.headers.get('host')}/reset/{tok}"
+        link = f"{ipxe.base(own_ip(request))}/reset/{tok}"
         lang = row["lang"] or db.get_setting("default_lang")
         t = lambda k: i18n.translate(lang, k)  # noqa: E731
-        try:
-            mailer.send(row["email"], t("mail_reset_subject"), f"{t('mail_reset_body')}\n\n{link}\n",
-                        mailer.html_wrap(t("mail_reset_subject"),
-                                         f"<p>{t('mail_reset_body')}</p><p><a href=\"{link}\" style=\"display:inline-block;"
-                                         f"background:#FF6B57;color:#14213D;padding:12px 20px;border-radius:10px;"
-                                         f"font-weight:700;text-decoration:none\">{t('reset_password')}</a></p>"))
-        except Exception as exc:  # noqa: BLE001
-            log.warning("reset mail failed: %s", exc)
+        # In the background: the answer takes equally long whether the account exists or not.
+        mailer.send_in_background(
+            row["email"], t("mail_reset_subject"), f"{t('mail_reset_body')}\n\n{link}\n",
+            mailer.html_wrap(t("mail_reset_subject"),
+                             f"<p>{t('mail_reset_body')}</p><p><a href=\"{link}\" style=\"display:inline-block;"
+                             f"background:#FF6B57;color:#14213D;padding:12px 20px;border-radius:10px;"
+                             f"font-weight:700;text-decoration:none\">{t('reset_password')}</a></p>"))
     flash(request, "reset_sent")
     return RedirectResponse("/login", status_code=303)
 
@@ -428,8 +521,7 @@ def reset_page(request: Request, token: str):
 
 
 @app.post("/reset/{token}")
-async def reset_post(request: Request, token: str):
-    form = await form_csrf(request)
+def reset_post(request: Request, token: str, form: FormData = Depends(form_csrf)):
     if form.get("password") != form.get("password2") or not auth.use_reset_token(token, form.get("password", "")):
         flash(request, "err_reset", "error")
         return RedirectResponse(f"/reset/{token}", status_code=303)
@@ -438,8 +530,7 @@ async def reset_post(request: Request, token: str):
 
 
 @app.post("/lang")
-async def set_lang(request: Request):
-    form = await form_csrf(request)
+def set_lang(request: Request, form: FormData = Depends(form_csrf)):
     lang = form.get("lang") if form.get("lang") in i18n.LANGS else "en"
     user = auth.current_user(request)
     if user:
@@ -454,7 +545,7 @@ async def set_lang(request: Request):
 
 @app.get("/")
 def dashboard(request: Request):
-    user = auth.require_user(request)
+    auth.require_user(request)
     rows = isos.list_isos()
     used, total = system.disk_usage()
     since = time.time() - 86400
@@ -537,10 +628,7 @@ def api_scan(request: Request):
 
 
 @app.patch("/api/isos/{iso_id}")
-async def api_iso_update(request: Request, iso_id: int):
-    auth.require_user(request)
-    api_csrf(request)
-    data = await request.json()
+def api_iso_update(request: Request, iso_id: int, data: dict = Depends(user_json)):
     row = isos.get(iso_id)
     if row is None:
         raise HTTPException(404)
@@ -572,10 +660,7 @@ def api_iso_delete(request: Request, iso_id: int):
 
 
 @app.post("/api/folders")
-async def api_folder_create(request: Request):
-    auth.require_user(request)
-    api_csrf(request)
-    data = await request.json()
+def api_folder_create(request: Request, data: dict = Depends(user_json)):
     try:
         return {"folder": isos.create_folder(data.get("path", ""))}
     except ValueError as exc:
@@ -596,12 +681,10 @@ def api_folder_delete(request: Request, path: str):
 # ---------------------------------------------------------------- uploads
 
 @app.post("/api/uploads")
-async def api_upload_create(request: Request):
+def api_upload_create(request: Request, data: dict = Depends(user_json)):
     user = auth.require_user(request)
-    api_csrf(request)
-    data = await request.json()
     try:
-        return uploads.create(data.get("filename", ""), int(data.get("size", 0)), data.get("folder", ""), user["id"])
+        return uploads.create(data.get("filename", ""), as_int(data.get("size")), data.get("folder", ""), user["id"])
     except FileExistsError:
         return JSONResponse({"error": "exists"}, status_code=409)
     except OSError:
@@ -626,8 +709,8 @@ async def api_upload_chunk(request: Request, uid: str, offset: int):
     api_csrf(request)
     try:
         received = await uploads.write_chunk(uid, offset, request.stream())
-    except KeyError:
-        raise HTTPException(404)
+    except KeyError as exc:
+        raise HTTPException(404) from exc
     except ValueError as exc:
         return JSONResponse({"error": "offset", "received": exc.args[0]}, status_code=409)
     except OverflowError:
@@ -641,8 +724,8 @@ def api_upload_complete(request: Request, uid: str):
     api_csrf(request)
     try:
         iso_id = uploads.complete(uid)
-    except KeyError:
-        raise HTTPException(404)
+    except KeyError as exc:
+        raise HTTPException(404) from exc
     except FileExistsError:
         return JSONResponse({"error": "exists"}, status_code=409)
     except ValueError:
@@ -668,9 +751,8 @@ def api_upload_cancel(request: Request, uid: str):
 @app.get("/catalog")
 def catalog_page(request: Request):
     auth.require_user(request)
-    groups = []
-    for cat in ("linux", "infra", "tools"):
-        groups.append({"key": cat, "entries": [e for e in catalog.CATALOG if e["category"] == cat]})
+    groups = [{"key": cat, "entries": [e for e in catalog.CATALOG if e["category"] == cat]}
+              for cat in ("linux", "infra", "tools")]
     return render(request, "catalog.html", {"nav": "catalog", "groups": groups, "folders": isos.folders()})
 
 
@@ -697,10 +779,8 @@ def _queue_response(fn):
 
 
 @app.post("/api/catalog/{entry_id}/download")
-async def api_catalog_download(request: Request, entry_id: str):
+def api_catalog_download(request: Request, entry_id: str, data: dict = Depends(user_json)):
     user = auth.require_user(request)
-    api_csrf(request)
-    data = await request.json()
     entry = catalog.BY_ID.get(entry_id)
     if entry is None:
         raise HTTPException(404)
@@ -715,15 +795,12 @@ async def api_catalog_download(request: Request, entry_id: str):
 
 
 @app.post("/api/downloads")
-async def api_download_url(request: Request):
+def api_download_url(request: Request, data: dict = Depends(user_json)):
     user = auth.require_user(request)
-    api_csrf(request)
-    data = await request.json()
     url = str(data.get("url", "")).strip()
     filename = str(data.get("filename", "")).strip()
     archive = ""
     if not filename:
-        from urllib.parse import unquote, urlparse
         filename = unquote(urlparse(url).path.rsplit("/", 1)[-1])
     if filename.lower().endswith(".iso.zip"):
         filename, archive = filename[:-4], "zip"
@@ -778,13 +855,9 @@ def api_menu_preview(request: Request, platform: str = "efi", screen: str = "men
 
 
 @app.post("/menu")
-async def menu_save(request: Request):
-    auth.require_user(request)
-    form = await form_csrf(request)
-    try:
-        db.set_setting("menu_timeout", max(0, min(3600, int(form.get("timeout", 30)))))
-    except ValueError:
-        pass
+def menu_save(request: Request, form: FormData = Depends(user_form)):
+    db.set_setting("menu_timeout", max(0, min(3600, as_int(form.get("timeout"),
+                                                                       db.get_setting("menu_timeout")))))
     db.set_setting("menu_default", form.get("default", "local"))
     db.set_setting("menu_title", form.get("title", "").strip()[:60])
     flash(request, "saved")
@@ -820,7 +893,7 @@ def answer_edit(request: Request, aid: int | None = None):
     data.pop("user_password_hash", None)
     data.pop("win_password", None)
     iso_list = _answer_isos()
-    pre_iso = row["iso_id"] if row else (int(request.query_params.get("iso", 0)) or (iso_list[0]["id"] if iso_list else 0))
+    pre_iso = row["iso_id"] if row else (as_int(request.query_params.get("iso")) or (iso_list[0]["id"] if iso_list else 0))
     return render(request, "answer_edit.html", {
         "nav": "answers", "row": row, "data": data, "isos": iso_list, "iso_id": pre_iso,
         "TIMEZONES": answers.TIMEZONES, "LOCALES": answers.LOCALES, "KEYBOARDS": answers.KEYBOARDS,
@@ -834,6 +907,8 @@ def _answer_data(form: dict, existing: dict | None) -> dict:
     d = {k: form.get(k, v) for k, v in answers.DEFAULT_DATA.items() if not isinstance(v, bool)}
     d["reboot"] = form.get("reboot") in ("1", "on", "true", True)
     d["win_bypass"] = form.get("win_bypass") in ("1", "on", "true", True)
+    if d["software"] not in ("minimal", "server", "desktop"):
+        d["software"] = "server"
     d["win_disk"] = "wipe" if form.get("win_disk") == "wipe" else "ask"
     d["win_disk_id"] = str(form.get("win_disk_id") or "0") if str(form.get("win_disk_id") or "0").isdigit() else "0"
     d["win_index"] = str(form.get("win_index") or "1") if str(form.get("win_index") or "1").isdigit() else "1"
@@ -852,17 +927,14 @@ def _answer_data(form: dict, existing: dict | None) -> dict:
 
 
 @app.post("/api/answers/preview")
-async def api_answer_preview(request: Request):
-    auth.require_user(request)
-    api_csrf(request)
-    form = await request.json()
-    iso = isos.get(int(form.get("iso_id") or 0))
+def api_answer_preview(request: Request, form: dict = Depends(user_json)):
+    iso = isos.get(as_int(form.get("iso_id")))
     if iso is None:
         return PlainTextResponse("")
     fmt = answers.format_for_method(isos.method_of(iso))
     existing = None
     if form.get("id"):
-        r = answers.get(int(form["id"]))
+        r = answers.get(as_int(form["id"]))
         existing = answers.data_of(r) if r else None
     data = _answer_data(form, existing)
     for field, pw in (("root_password_hash", "root_password"), ("user_password_hash", "user_password")):
@@ -870,7 +942,7 @@ async def api_answer_preview(request: Request):
             data[field] = "$6$<hash of the password you typed>"
     if form.get("win_pw"):
         data["win_password"] = "<encoded password you typed>"
-    fake = {"id": int(form.get("id") or 0) or 0, "name": form.get("name") or "profile", "format": fmt,
+    fake = {"id": as_int(form.get("id")), "name": form.get("name") or "profile", "format": fmt,
             "data": json.dumps(data), "updated": time.time(), "iso_id": iso["id"]}
     files = answers.render(fake, ipxe.base(system.server_ip()), "")
     return {"format": fmt, "label": answers.FORMATS.get(fmt, ""), "name": answers.preview_name(fmt),
@@ -878,16 +950,14 @@ async def api_answer_preview(request: Request):
 
 
 @app.post("/answers/save")
-async def answer_save(request: Request):
-    auth.require_user(request)
-    form = await form_csrf(request)
-    aid = int(form.get("id") or 0) or None
+def answer_save(request: Request, form: FormData = Depends(user_form)):
+    aid = as_int(form.get("id")) or None
     existing = answers.data_of(answers.get(aid)) if aid and answers.get(aid) else None
     if form.get("confirm_wipe") not in ("1", "on"):
         flash(request, "err_confirm_wipe", "error")
         return RedirectResponse(f"/answers/{aid}/edit" if aid else "/answers/new", status_code=303)
     try:
-        answers.save(aid, (form.get("name") or "profile").strip()[:60], int(form.get("iso_id") or 0),
+        answers.save(aid, (form.get("name") or "profile").strip()[:60], as_int(form.get("iso_id")),
                      _answer_data(form, existing))
     except ValueError:
         flash(request, "err_answer_iso", "error")
@@ -940,23 +1010,21 @@ def machines_page(request: Request):
 
 
 @app.post("/machines/save")
-async def machine_save(request: Request):
-    auth.require_user(request)
-    form = await form_csrf(request)
+def machine_save(request: Request, form: FormData = Depends(user_form)):
     mac = form.get("mac", "").strip().lower().replace("-", ":")
     if not re.fullmatch(r"([0-9a-f]{2}:){5}[0-9a-f]{2}", mac):
         flash(request, "err_mac", "error")
         return RedirectResponse("/machines?new=1", status_code=303)
-    iso_id = int(form.get("iso_id") or 0) or None
-    answer_id = int(form.get("answer_id") or 0) or None
+    iso_id = as_int(form.get("iso_id")) or None
+    answer_id = as_int(form.get("answer_id")) or None
     if answer_id:
         a = answers.get(answer_id)
         if a is None or a["iso_id"] != iso_id:
             answer_id = None
     mode = form.get("mode") if form.get("mode") in rules.MODES else "once"
-    mid = int(form.get("id") or 0)
+    mid = as_int(form.get("id"))
     name = form.get("name", "").strip()[:64]
-    group_id = int(form.get("group_id") or 0) or None
+    group_id = as_int(form.get("group_id")) or None
     if group_id and rules.get_group(group_id) is None:
         group_id = None
     if mid:
@@ -972,10 +1040,8 @@ async def machine_save(request: Request):
 
 
 @app.post("/machines/groups/save")
-async def group_save(request: Request):
-    auth.require_user(request)
-    form = await form_csrf(request)
-    gid = int(form.get("id") or 0)
+def group_save(request: Request, form: FormData = Depends(user_form)):
+    gid = as_int(form.get("id"))
     name = form.get("name", "").strip()[:64]
     try:
         prefixes = rules.normalize_prefixes(form.get("prefixes", ""))
@@ -985,8 +1051,8 @@ async def group_save(request: Request):
     if not name:
         flash(request, "err_group_name", "error")
         return RedirectResponse(f"/machines?gedit={gid}" if gid else "/machines?gnew=1", status_code=303)
-    iso_id = int(form.get("iso_id") or 0) or None
-    answer_id = int(form.get("answer_id") or 0) or None
+    iso_id = as_int(form.get("iso_id")) or None
+    answer_id = as_int(form.get("answer_id")) or None
     if answer_id:
         a = answers.get(answer_id)
         if a is None or a["iso_id"] != iso_id:
@@ -1048,9 +1114,7 @@ def proxmox_page(request: Request):
 
 
 @app.post("/proxmox/settings")
-async def proxmox_settings_save(request: Request):
-    auth.require_admin(request)
-    form = await form_csrf(request)
+def proxmox_settings_save(request: Request, form: FormData = Depends(admin_form)):
     s = proxmox.settings()
     try:
         s["host"] = proxmox.normalize_host(form.get("host", ""))
@@ -1110,11 +1174,8 @@ def api_proxmox_vms(request: Request):
 
 
 @app.post("/api/proxmox/vms")
-async def api_proxmox_create(request: Request):
-    auth.require_user(request)
-    api_csrf(request)
-    data = await request.json()
-    row = isos.get(int(data.get("iso_id") or 0))
+def api_proxmox_create(request: Request, data: dict = Depends(user_json)):
+    row = isos.get(as_int(data.get("iso_id")))
     if row is None or row["status"] != "ready":
         return JSONResponse({"error": "iso"}, status_code=400)
     try:
@@ -1124,11 +1185,11 @@ async def api_proxmox_create(request: Request):
             "memory_mb": int(float(data.get("memory_gb") or 0) * 1024), "disk_gb": data.get("disk_gb"),
             "firmware": data.get("firmware"),
         })
-    except (ValueError, TypeError) as exc:
+    except (ValueError, TypeError, OverflowError) as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
     if not ipxe.platform_ok(isos.method_of(row), "efi" if spec["firmware"] == "uefi" else "pcbios"):
         return JSONResponse({"error": "firmware"}, status_code=400)
-    answer_id = int(data.get("answer_id") or 0) or None
+    answer_id = as_int(data.get("answer_id")) or None
     if answer_id:
         a = answers.get(answer_id)
         if a is None or a["iso_id"] != row["id"]:
@@ -1178,27 +1239,32 @@ def network_page(request: Request):
 
 
 @app.post("/network")
-async def network_save(request: Request):
-    auth.require_admin(request)
-    form = await request.form()
-    auth.check_csrf(request, form.get("csrf"))
-    names = {i["name"] for i in system.interfaces()}
-    db.set_setting("interfaces", [n for n in form.getlist("interfaces") if n in names])
+def network_save(request: Request, form: FormData = Depends(admin_form)):
+    # Check everything first, so a rejected form leaves the working settings alone.
     ip = form.get("server_ip", "").strip()
-    if ip and not re.fullmatch(r"\d+\.\d+\.\d+\.\d+", ip):
-        flash(request, "err_ip", "error")
-        return RedirectResponse("/network", status_code=303)
-    db.set_setting("server_ip", ip)
-    db.set_setting("dhcp_mode", "full" if form.get("dhcp_mode") == "full" else "proxy")
-    for k in ("dhcp_range_start", "dhcp_range_end", "dhcp_gateway", "dhcp_dns", "dhcp_lease"):
-        db.set_setting(k, str(form.get(k, "")).strip())
-    db.set_setting("uefi_loader", "ipxe.efi" if form.get("uefi_loader") == "ipxe.efi" else "snponly.efi")
-    db.set_setting("log_dhcp", bool(form.get("log_dhcp")))
-    db.set_setting("secure_boot", bool(form.get("secure_boot")))
-    err = dnsmasq.validate_full_range()
+    if ip:
+        try:
+            ipaddress.IPv4Address(ip)
+        except ValueError:
+            flash(request, "err_ip", "error")
+            return RedirectResponse("/network", status_code=303)
+    dhcp = {k: str(form.get(k, "")).strip() for k in dnsmasq.DHCP_KEYS}
+    dhcp["dhcp_mode"] = "full" if form.get("dhcp_mode") == "full" else "proxy"
+    err = dnsmasq.validate_full_range(dhcp)
     if err:
         flash(request, err, "error")
         return RedirectResponse("/network", status_code=303)
+    old_ip = system.server_ip()
+    names = {i["name"] for i in system.interfaces()}
+    db.set_setting("interfaces", [n for n in form.getlist("interfaces") if n in names])
+    db.set_setting("server_ip", ip)
+    for k, v in dhcp.items():
+        db.set_setting(k, v)
+    db.set_setting("uefi_loader", "ipxe.efi" if form.get("uefi_loader") == "ipxe.efi" else "snponly.efi")
+    db.set_setting("log_dhcp", bool(form.get("log_dhcp")))
+    db.set_setting("secure_boot", bool(form.get("secure_boot")))
+    if system.server_ip() != old_ip:
+        answers.rebuild_all()
     try:
         dnsmasq.apply()
         flash(request, "network_applied")
@@ -1208,9 +1274,7 @@ async def network_save(request: Request):
 
 
 @app.post("/network/vlan")
-async def network_vlan(request: Request):
-    auth.require_admin(request)
-    form = await form_csrf(request)
+def network_vlan(request: Request, form: FormData = Depends(admin_form)):
     parent = form.get("parent", "")
     vid = form.get("vlan_id", "")
     addr = form.get("address", "").strip()
@@ -1232,9 +1296,7 @@ async def network_vlan(request: Request):
 
 
 @app.post("/network/vlan/delete")
-async def network_vlan_delete(request: Request):
-    auth.require_admin(request)
-    form = await form_csrf(request)
+def network_vlan_delete(request: Request, form: FormData = Depends(admin_form)):
     name = form.get("name", "")
     if re.fullmatch(r"[A-Za-z0-9_-]+\.\d+", name):
         try:
@@ -1252,7 +1314,7 @@ async def network_vlan_delete(request: Request):
 @app.get("/bootlog")
 def bootlog_page(request: Request):
     auth.require_user(request)
-    page = max(1, int(request.query_params.get("page", 1) or 1))
+    page = max(1, as_int(request.query_params.get("page"), 1))
     rows = db.q("SELECT * FROM boot_events ORDER BY ts DESC LIMIT 100 OFFSET ?", (page - 1) * 100)
     known = {r["mac"] for r in db.q("SELECT mac FROM machines")}
     return render(request, "bootlog.html", {"nav": "bootlog", "rows": rows, "page": page, "known": known})
@@ -1281,34 +1343,36 @@ def api_logs(request: Request, kind: str = "http", q: str = "", all: int = 0):  
 @app.get("/users")
 def users_page(request: Request):
     auth.require_admin(request)
-    edit = db.q1("SELECT * FROM users WHERE id=?", int(request.query_params.get("edit", 0) or 0))
+    edit = db.q1("SELECT * FROM users WHERE id=?", as_int(request.query_params.get("edit")))
     return render(request, "users.html", {"nav": "users", "rows": db.q("SELECT * FROM users ORDER BY username"),
                                           "edit": edit, "open_form": bool(edit or request.query_params.get("new"))})
 
 
 @app.post("/users/save")
-async def users_save(request: Request):
+def users_save(request: Request, form: FormData = Depends(admin_form)):
     me = auth.require_admin(request)
-    form = await form_csrf(request)
-    uid = int(form.get("id") or 0)
+    uid = as_int(form.get("id"))
     role = form.get("role") if form.get("role") in auth.ROLES else "operator"
+    if uid == me["id"]:
+        role = "admin"  # never lock yourself out
+    password = form.get("password", "")
     try:
         if uid:
-            if uid == me["id"]:
-                role = "admin"  # never lock yourself out
+            if password and len(password) < 8:
+                raise ValueError("password too short")
             db.run("UPDATE users SET name=?, email=?, role=? WHERE id=?", form.get("name", ""), form.get("email", ""),
                    role, uid)
-            if form.get("password"):
-                if len(form["password"]) < 8:
-                    raise ValueError
-                db.run("UPDATE users SET password_hash=? WHERE id=?", auth.hash_password(form["password"]), uid)
+            if password:
+                db.run("UPDATE users SET password_hash=? WHERE id=?", auth.hash_password(password), uid)
+                if uid == me["id"]:
+                    auth.sign_in(request, uid)
         else:
-            auth.create_user(form.get("username", ""), form.get("password", ""), name=form.get("name", ""),
+            auth.create_user(form.get("username", ""), password, name=form.get("name", ""),
                              email=form.get("email", ""), role=role)
-    except (ValueError, Exception) as exc:  # sqlite IntegrityError for duplicates
+    except (ValueError, sqlite3.IntegrityError) as exc:  # IntegrityError: the username exists
         log.info("user save failed: %s", exc)
         flash(request, "err_user", "error")
-        return RedirectResponse("/users?new=1", status_code=303)
+        return RedirectResponse(f"/users?edit={uid}" if uid else "/users?new=1", status_code=303)
     flash(request, "saved")
     return RedirectResponse("/users", status_code=303)
 
@@ -1324,15 +1388,15 @@ def api_user_delete(request: Request, uid: int):
 
 
 @app.post("/account")
-async def account_save(request: Request):
+def account_save(request: Request, form: FormData = Depends(user_form)):
     me = auth.require_user(request)
-    form = await form_csrf(request)
     if form.get("new_password"):
         if not auth.verify_password(form.get("current_password", ""), me["password_hash"]) or \
                 len(form["new_password"]) < 8 or form["new_password"] != form.get("new_password2"):
             flash(request, "err_password", "error")
             return RedirectResponse("/settings#account", status_code=303)
         db.run("UPDATE users SET password_hash=? WHERE id=?", auth.hash_password(form["new_password"]), me["id"])
+        auth.sign_in(request, me["id"])  # other sessions of this account end here
     db.run("UPDATE users SET name=?, email=? WHERE id=?", form.get("name", me["name"]), form.get("email", me["email"]),
            me["id"])
     flash(request, "saved")
@@ -1352,7 +1416,7 @@ def mail_page(request: Request):
 def _smtp_from_form(form: dict) -> dict:
     current = db.get_setting("smtp")
     s = {
-        "host": form.get("host", "").strip(), "port": int(form.get("port") or 587),
+        "host": form.get("host", "").strip(), "port": as_int(form.get("port"), 587),
         "security": form.get("security") if form.get("security") in ("starttls", "ssl", "none") else "starttls",
         "verify": form.get("verify") in ("1", "on"), "username": form.get("username", "").strip(),
         "password": current.get("password", "") if form.get("password") == "********" else form.get("password", ""),
@@ -1365,19 +1429,15 @@ def _smtp_from_form(form: dict) -> dict:
 
 
 @app.post("/mail")
-async def mail_save(request: Request):
-    auth.require_admin(request)
-    form = await form_csrf(request)
+def mail_save(request: Request, form: FormData = Depends(admin_form)):
     db.set_setting("smtp", _smtp_from_form(form))
     flash(request, "saved")
     return RedirectResponse("/mail", status_code=303)
 
 
 @app.post("/api/mail/test")
-async def api_mail_test(request: Request):
+def api_mail_test(request: Request, form: dict = Depends(admin_json)):
     me = auth.require_admin(request)
-    api_csrf(request)
-    form = await request.json()
     s = _smtp_from_form(form)
     to = form.get("to") or me["email"]
     if not to:
@@ -1403,9 +1463,7 @@ def settings_page(request: Request):
 
 
 @app.post("/settings")
-async def settings_save(request: Request):
-    auth.require_admin(request)
-    form = await form_csrf(request)
+def settings_save(request: Request, form: FormData = Depends(admin_form)):
     db.set_setting("server_name", (form.get("server_name") or "pxe-boot-server").strip()[:64])
     if form.get("default_lang") in i18n.LANGS:
         db.set_setting("default_lang", form["default_lang"])
@@ -1414,9 +1472,7 @@ async def settings_save(request: Request):
 
 
 @app.post("/settings/smb-password")
-async def smb_password(request: Request):
-    auth.require_admin(request)
-    await form_csrf(request)
+def smb_password(request: Request, form: FormData = Depends(admin_form)):
     pw = secrets.token_urlsafe(18)
     try:
         system.helper("smb-password", stdin=pw + "\n")
@@ -1455,10 +1511,7 @@ def _installed_at() -> float | None:
 
 
 @app.post("/api/update/check")
-async def api_update_check(request: Request):
-    auth.require_admin(request)
-    api_csrf(request)
-    data = await request.json()
+def api_update_check(request: Request, data: dict = Depends(admin_json)):
     channel = data.get("channel") if data.get("channel") in ("main", "test") else db.get_setting("update_channel")
     if config.DEV:
         return {"channel": channel, "local": system.git("rev-parse", "--short", "HEAD"), "remote": "dev",
@@ -1474,10 +1527,7 @@ async def api_update_check(request: Request):
 
 
 @app.post("/api/update/run")
-async def api_update_run(request: Request):
-    auth.require_admin(request)
-    api_csrf(request)
-    data = await request.json()
+def api_update_run(request: Request, data: dict = Depends(admin_json)):
     channel = data.get("channel") if data.get("channel") in ("main", "test") else db.get_setting("update_channel")
     db.set_setting("update_channel", channel)
     try:

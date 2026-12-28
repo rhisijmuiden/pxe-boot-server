@@ -318,6 +318,10 @@ def _fetch(did: int, url: str, part: Path, hasher) -> int:
                     _set(did, received=have)
                     last = time.time()
     _set(did, received=have)
+    if have < total:
+        # read() ends quietly when the connection drops. Without this check a cut-off ISO without a
+        # published checksum would be accepted, and one with a checksum thrown away instead of resumed.
+        raise OSError("connection closed early")
     return have
 
 

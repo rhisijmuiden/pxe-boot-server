@@ -6,7 +6,7 @@
 <title>{% block title %}{% endblock %} · {{ t('product') }}</title>
 <link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/css/app.css?v={{ version }}">
-<script>try { const th = localStorage.getItem("theme"); if (th) document.documentElement.dataset.theme = th; } catch (e) {}</script>
+<script nonce="{{ nonce }}">try { const th = localStorage.getItem("theme"); if (th) document.documentElement.dataset.theme = th; } catch (e) {}</script>
 </head>
 <body>
 {% include "_icons.html" %}

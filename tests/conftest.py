@@ -11,7 +11,6 @@ os.environ.update({
     "PXE_SRV_DIR": str(_tmp / "srv"),
     "PXE_LOG_DIR": str(_tmp / "log"),
     "PXE_NGINX_LOG": str(_tmp / "log" / "access.log"),
-    "PXE_ETC_DIR": str(_tmp / "etc"),
 })
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 

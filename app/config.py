@@ -24,12 +24,10 @@ ISO_DIR = _p("PXE_ISO_DIR", str(SRV_DIR / "isos"))
 MNT_DIR = _p("PXE_MNT_DIR", str(SRV_DIR / "mnt"))
 TFTP_DIR = _p("PXE_TFTP_DIR", str(SRV_DIR / "tftp"))
 BOOT_DIR = _p("PXE_BOOT_DIR", str(SRV_DIR / "boot"))  # wimboot, memdisk, cached netboot kernels
-CACHE_DIR = _p("PXE_CACHE_DIR", str(SRV_DIR / "cache"))
 UPLOAD_DIR = _p("PXE_UPLOAD_DIR", str(SRV_DIR / "uploads"))
 DERIVED_DIR = _p("PXE_DERIVED_DIR", str(SRV_DIR / "derived"))  # e.g. Proxmox ISOs with auto-installer config
 LOG_DIR = _p("PXE_LOG_DIR", "/var/log/pxe-boot-server")
 NGINX_ACCESS_LOG = _p("PXE_NGINX_LOG", "/var/log/nginx/pxe-boot-access.log")
-ETC_DIR = _p("PXE_ETC_DIR", "/etc/pxe-boot-server")
 
 DB_PATH = DATA_DIR / "app.db"
 SECRET_FILE = DATA_DIR / "secret.key"

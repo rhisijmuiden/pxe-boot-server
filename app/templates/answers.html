@@ -21,4 +21,4 @@
 </div>
 <div class="callout"><svg><use href="#i-info"/></svg><span>{{ t('ans_note') }}</span></div>
 {% endblock %}
-{% block scripts %}<script>PXEPage.answers();</script>{% endblock %}
+{% block scripts %}<script nonce="{{ nonce }}">PXEPage.answers();</script>{% endblock %}

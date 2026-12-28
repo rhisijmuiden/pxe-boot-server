@@ -12,24 +12,22 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 import subprocess
 import threading
 import time
 from collections import deque
-from pathlib import Path
 
 from . import config, db, isos, system
 
 log = logging.getLogger("pxe.live")
 
-PHASES = ["pxe", "ipxe", "menu", "loading", "installer", "done"]
+PHASES = ["ipxe", "menu", "loading", "installer", "done"]
 _lock = threading.RLock()
 CLIENTS: dict[str, dict] = {}        # keyed by client IP
 BANDWIDTH: deque = deque(maxlen=300)  # (ts, rx_bps, tx_bps)
 _log_offset = 0
-_log_bytes: dict[str, list[tuple[float, int]]] = {}  # ip -> [(ts, bytes)] for boot file downloads
+_log_bytes: dict[str, dict[int, int]] = {}  # ip -> {second: bytes} for boot file downloads
 _smb: dict[str, str] = {}             # ip -> file currently open on the share
 _smb_sessions: set[str] = set()       # ips with an SMB session (Windows Setup connected)
 
@@ -132,12 +130,14 @@ def _read_nginx_log() -> None:
         except ValueError:
             continue
         if BOOT_PATH.match(uri):
-            _log_bytes.setdefault(ip, []).append((ts, sent))
+            # Per second: sanboot reads an ISO in many thousands of small range requests.
+            per_sec = _log_bytes.setdefault(ip, {})
+            per_sec[int(ts)] = per_sec.get(int(ts), 0) + sent
             day = time.strftime("%Y-%m-%d", time.localtime(ts))
             DAILY[day] = DAILY.get(day, 0) + sent
     cutoff = time.time() - 7200
     for ip in list(_log_bytes):
-        _log_bytes[ip] = [x for x in _log_bytes[ip] if x[0] > cutoff]
+        _log_bytes[ip] = {s: b for s, b in _log_bytes[ip].items() if s > cutoff}
         if not _log_bytes[ip]:
             del _log_bytes[ip]
 
@@ -193,6 +193,11 @@ def _read_smb() -> None:
     _smb = res
 
 
+def _busy() -> bool:
+    with _lock:
+        return any(c["phase"] in ("loading", "installer") for c in CLIENTS.values())
+
+
 def _sample(prev: dict, prev_t: float) -> tuple[dict, float]:
     now = time.time()
     counters = system.net_counters()
@@ -207,12 +212,13 @@ def _sample(prev: dict, prev_t: float) -> tuple[dict, float]:
         BANDWIDTH.append((now, max(rx, 0), max(tx, 0)))
 
     _read_nginx_log()
-    inflight = _inflight()
+    # Only ask the kernel for open connections while a client is downloading.
+    inflight = _inflight() if _busy() else {}
     finished: list[dict] = []
     with _lock:
         for ip, c in list(CLIENTS.items()):
             if c["phase"] in ("loading", "installer") and c.get("load_started"):
-                done = sum(b for ts, b in _log_bytes.get(ip, []) if ts >= c["load_started"] - 1)
+                done = sum(b for s, b in _log_bytes.get(ip, {}).items() if s >= int(c["load_started"]) - 1)
                 total = done + inflight.get(ip, 0)
                 delta = total - c["sent"]
                 c["speed"] = c["speed"] * 0.6 + max(delta, 0) / dt * 0.4
@@ -265,7 +271,7 @@ def _loop() -> None:
             prev, prev_t = _sample(prev, prev_t)
             if n % 60 == 0:
                 _persist_daily()
-            if n % 5 == 0 and any(c["phase"] in ("loading", "installer") for c in CLIENTS.values()):
+            if n % 5 == 0 and _busy():
                 _read_smb()
         except Exception:  # noqa: BLE001
             log.exception("live sampler")
@@ -274,8 +280,9 @@ def _loop() -> None:
 
 
 def _persist_daily() -> None:
-    keep = sorted(DAILY)[-31:]
-    db.set_setting("traffic_daily", {k: DAILY[k] for k in keep})
+    keep = {k: DAILY[k] for k in sorted(DAILY)[-31:]}
+    if keep != db.get_setting("traffic_daily"):
+        db.set_setting("traffic_daily", keep)
 
 
 def start() -> None:

@@ -85,7 +85,7 @@ done
 curl -fs http://127.0.0.1:8080/healthz >/dev/null || { echo "error: the web app did not start; see: journalctl -u pxe-boot-server" >&2; exit 1; }
 
 SMB_PW=""
-if ! pdbedit -L 2>/dev/null | grep -q '^pxe:'; then
+if ! grep -q '^pxe:' <<<"$(pdbedit -L 2>/dev/null)"; then
   SMB_PW="$(head -c 64 /dev/urandom | base64 -w0 | tr -dc 'A-Za-z0-9' | cut -c1-24)"
   printf '%s\n%s\n' "$SMB_PW" "$SMB_PW" | smbpasswd -s -a pxe >/dev/null
   smbpasswd -e pxe >/dev/null

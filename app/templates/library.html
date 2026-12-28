@@ -70,4 +70,4 @@
   </div>
 </div>
 {% endblock %}
-{% block scripts %}<script>PXEPage.library();</script>{% endblock %}
+{% block scripts %}<script nonce="{{ nonce }}">PXEPage.library();</script>{% endblock %}

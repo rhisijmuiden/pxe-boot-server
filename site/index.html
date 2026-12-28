@@ -517,7 +517,7 @@ systemctl restart nginx dnsmasq
 <section id="development">
   <h2>Development</h2>
 <pre><code>python3 -m venv venv &amp;&amp; . venv/bin/activate
-pip install -r requirements.txt pytest httpx
+pip install -r requirements.txt &amp;&amp; pip install pytest httpx
 PXE_DEV=1 PXE_DATA_DIR=/tmp/pxedev/data PXE_SRV_DIR=/tmp/pxedev/srv PXE_LOG_DIR=/tmp/pxedev/log \
   uvicorn app.main:app --reload --port 8099
 python -m pytest -q tests</code></pre>

@@ -24,4 +24,4 @@
      data-days='{{ days|tojson }}'></div></div>
 </div>
 {% endblock %}
-{% block scripts %}<script>PXEPage.stats();</script>{% endblock %}
+{% block scripts %}<script nonce="{{ nonce }}">PXEPage.stats();</script>{% endblock %}

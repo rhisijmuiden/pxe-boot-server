@@ -5,7 +5,7 @@ import re
 from urllib.parse import quote, urlencode
 
 from . import answers as answers_mod
-from . import config, db, isos, netboot
+from . import db, isos, netboot
 
 CLIENT_VARS = ("mac=${netX/mac}&platform=${platform}&arch=${buildarch}"
                "&manufacturer=${manufacturer:uristring}&product=${product:uristring}"
@@ -100,17 +100,26 @@ def _gap(text: str = "") -> str:
     return f"item --gap -- {_txt(text)}" if text.strip() else "item --gap --"
 
 
-def menu_script(server_ip: str, ctx: dict, machine=None) -> str:
-    """The interactive menu. `machine` is the boot rule (rules.effective) or a machine row; only a
-    'default' rule matters here, 'once'/'always' rules get autoboot_script()."""
+def _who(rule: dict) -> str:
+    """How this machine was recognised, for the THIS MACHINE section."""
+    m, g = rule["machine"], rule["group"]
+    who = [f"Recognised as {m['name']}"] if m is not None and m["name"] else []
+    if g is not None:
+        who.append(f"group {g['name']}")
+    return "  -  ".join(who)
+
+
+def menu_script(server_ip: str, ctx: dict, rule: dict | None = None) -> str:
+    """The interactive menu. `rule` comes from rules.effective(); only a 'default' rule matters here,
+    'once'/'always' rules get autoboot_script()."""
     b = base(server_ip)
     platform = ctx.get("platform", "pcbios")
     q = client_query(ctx)
     title = _txt(db.get_setting("menu_title") or db.get_setting("server_name") or "PXE Boot Server")
     timeout = int(db.get_setting("menu_timeout") or 0)
     default = str(db.get_setting("menu_default") or "local")
-    if machine is not None and machine["mode"] == "default" and machine["iso_id"]:
-        default = f"{machine['iso_id']}" + (f"a{machine['answer_id']}" if machine["answer_id"] else "")
+    if rule is not None and rule["mode"] == "default":
+        default = f"{rule['iso_id']}" + (f"a{rule['answer_id']}" if rule["answer_id"] else "")
 
     rows = [r for r in isos.list_isos() if r["enabled"] and r["status"] == "ready"]
     by_id = {r["id"]: r for r in rows}
@@ -155,16 +164,9 @@ def menu_script(server_ip: str, ctx: dict, machine=None) -> str:
              "iseq ${platform} efi && set fwname UEFI || set fwname BIOS", "", ":start"]
     lines.append(f"menu {title}  //  ${{fwname}}  //  ${{netX/ip}}  //  ${{netX/mac}}")
 
-    if machine is not None:
-        m = machine.get("machine") if isinstance(machine, dict) else machine
-        g = machine.get("group") if isinstance(machine, dict) else None
-        who = []
-        if m is not None and m["name"]:
-            who.append(f"Recognised as {m['name']}")
-        if g is not None:
-            who.append(f"group {g['name']}")
-        if who:
-            lines += [_gap("// THIS MACHINE"), _gap("  " + "  -  ".join(who))]
+    who = _who(rule) if rule is not None else ""
+    if who:
+        lines += [_gap("// THIS MACHINE"), _gap("  " + who)]
 
     if ready_answers:
         lines.append(_gap("// UNATTENDED INSTALLS"))
@@ -272,12 +274,7 @@ def autoboot_script(server_ip: str, ctx: dict, rule: dict, row, answer=None) -> 
     Any key stops the countdown; the full menu stays one choice away."""
     b = base(server_ip)
     q = client_query(ctx)
-    m, g = rule.get("machine"), rule.get("group")
-    who = []
-    if m is not None and m["name"]:
-        who.append(f"Recognised as {m['name']}")
-    if g is not None:
-        who.append(f"group {g['name']}")
+    who = _who(rule)
     mode = {"once": "next boot once", "always": "every boot"}.get(rule["mode"], rule["mode"])
     target = _txt(row["name"] + (f" - {answer['name']}" if answer is not None else ""))
     aq = f"&answer={answer['id']}" if answer is not None else ""
@@ -287,7 +284,7 @@ def autoboot_script(server_ip: str, ctx: dict, rule: dict, row, answer=None) -> 
              "  //  ${fwname}  //  ${netX/ip}  //  ${netX/mac}",
              _gap("// THIS MACHINE")]
     if who:
-        lines.append(_gap("  " + "  -  ".join(who)))
+        lines.append(_gap("  " + who))
     lines += [_gap(f"  Rule: {mode}" + (" (group)" if rule["source"] == "group" else "")), _gap(),
               f"item auto {_row(target, 'NEXT BOOT' if rule['mode'] == 'once' else 'EVERY BOOT')}",
               f"item --key l local {_row('Boot from local disk')}",
@@ -364,7 +361,7 @@ def boot_script(server_ip: str, row, ctx: dict, answer=None) -> str:
     if not platform_ok(method, platform):
         return error_script(f"{name} cannot boot in UEFI mode with method {method}. Use Legacy BIOS.", b, q)
 
-    head = [ "#!ipxe", f"echo Booting {name} ({isos.METHODS[method]['label']}) ..."]
+    head = ["#!ipxe", f"echo Booting {name} ({isos.METHODS[method]['label']}) ..."]
     fail = ["boot || goto failed", ":failed", "echo Boot failed: ${errno}",
             "prompt --timeout 20000 Press any key to return to the menu ... ||",
             f"chain --autofree {b}/ipxe/menu.ipxe?{q}", ""]
