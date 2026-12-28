@@ -36,12 +36,12 @@ jobs:
     steps:
       - name: Build tools
         run: apt-get update -q && apt-get install -y -q --no-install-recommends mmdebstrap zstd git ca-certificates curl
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build template
         env:
           PXE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
         run: bash lxc/build-template.sh --channel "$CHANNEL" --out dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: lxc-template
           path: dist/
@@ -54,7 +54,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: lxc-template
           path: dist
@@ -91,7 +91,7 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: lxc-template
           path: dist
